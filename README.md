@@ -1,39 +1,63 @@
-# Alpine Docker Container for China User
+# Alpine Base Docker Container
 
 Change the mirror to mirrors.aliyun.com
 Add default time zone for Asia/Shanghai,
 For more info about [TIME ZONE](https://timezonedb.com/time-zones) 
  [Alpine Linux Setting the time zone](https://wiki.alpinelinux.org/wiki/Setting_the_timezone)
 
-ENV TZ=Asia/Shanghai
-RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
-Looks like this:
-RUN apk add --no-cache tzdata
-ENV TZ Asia/Shanghai
 
+查看image中的文件 docker run --rm alpine:edge ls /usr/bin/
 
-tekintian/alpine:latest  安装了openrc 管理工具的 Alpine Docker 镜像
+## 国内镜像加速
+~~~sh
+# 
+# APK mirror
+# 
+# mirrors.ustc.edu.cn
+# mirrors.aliyun.com
+# mirrors.tuna.tsinghua.edu.cn
+# 
+APK_MIRROR="mirrors.aliyun.com"
 
-mini install with aliyun cdn
-
-tekintian/alpine:3.9
-tekintian/alpine:3.8
-tekintian/alpine:3.7
-tekintian/alpine:3.6
-
-集成了SSH服务端的alpine 3.8 docker images:
-tekintian/alpine:ssh
-
-暴露端口 22 ，  -p /yourlocaldir:/home 将本地文件夹/yourlocaldir 映射到alpine容器 /home文件夹
-
-docker run -it -d --name alpine -p 22:22 -v /yourlocaldir:/home  tekintian/alpine:3.9-ssh
-
-设置SSH登录密码
-~~~shell
-docker exec -it alpine sh
-#设置ROOT用户密码
-passwd
 ~~~
+
+## 容器build
+
+### alpine基础镜像构建
+
+~~~shell
+# alpine基础镜像构建
+# 
+cd build
+
+# 构建脚本 2个参数，第一个参数表示alpine的版本， 第二个参数表示的是 tag的版本。
+# 如： 3.17 标签为 latest
+./build.sh 3.17 latest
+
+# 构建指定版本，不打tag
+./build.sh 3.16
+~~~
+
+### glibc alpine镜像构建
+https://github.com/sgerrand/alpine-pkg-glibc
+
+https://github.com/sgerrand/alpine-pkg-glibc/releases/download/2.35-r0/glibc-2.35-r0.apk
+
+~~~shell
+# alpine基础镜像构建
+# 
+cd glibc
+
+# 构建脚本 2个参数，第一个参数表示alpine的版本， 第二个参数表示的是 glibc的版本
+# glibc版本查看 https://github.com/sgerrand/alpine-pkg-glibc
+# 如： 3.17 标签为 latest
+./build_glibc.sh 3.15 2.35.r0
+
+# 构建指定alpine版本，默认 glibc版本 2.28-r0
+./build.sh 3.16
+~~~
+
+
 
 
 ## Alpine Linux 包管理
@@ -110,44 +134,60 @@ sed -i -e 's/mirrors.aliyun.com/mirrors.ustc.edu.cn/' /etc/apk/repositories
 https://mirrors.aliyun.com/alpine/v3.9/main/
 https://mirrors.aliyun.com/alpine/v3.9/community/
 
- 
-
 # 如果采用中国科技大学的源，文件内容为：
 https://mirrors.ustc.edu.cn/alpine/v3.9/main/
 https://mirrors.ustc.edu.cn/alpine/v3.9/community/
 
 ```
 
-/Bitbucket/tools/Alpine
+集成了SSH服务端的alpine 3.8 docker images:
+tekintian/alpine:ssh
 
-- 容器build
+暴露端口 22 ，  -p /yourlocaldir:/home 将本地文件夹/yourlocaldir 映射到alpine容器 /home文件夹
+
+docker run -it -d --name alpine -p 22:22 -v /yourlocaldir:/home  tekintian/alpine:3.9-ssh
+
+设置SSH登录密码
 ~~~shell
-
-docker build -f 3.9_glibc_i18n.Dockerfile -t tekintian/alpine:3.9glibc-i18n .
-
-docker build -f ssh.Dockerfile -t tekintian/alpine:3.9-ssh .
-docker build -f 3.9rc.Dockerfile -t tekintian/alpine:3.9rc .
-
-docker build -f Dockerfile -t tekintian/alpine .
-
-docker build -f 3.10.Dockerfile -t tekintian/alpine:3.10 .
-
-docker build -f 3.9.Dockerfile -t tekintian/alpine:3.9 .
-docker build -f 3.8.Dockerfile -t tekintian/alpine:3.8 .
-docker build -f 3.7.Dockerfile -t tekintian/alpine:3.7 .
-docker build -f 3.6.Dockerfile -t tekintian/alpine:3.6 .
+docker exec -it alpine sh
+#设置ROOT用户密码
+passwd
+~~~
 
 
+~~~sh
 
+RUN set -eux; \
+  sed -i -e "s|([a-zA-Z0-9-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories;\
+  # build依赖
+  apk add --no-cache --virtual .build-deps \
+      wget \
+      unzip \
+  ;\
+  cd /tmp/ ;\
+  \
+  #运行时依赖
+  apk add --no-cache libintl;\
+  \
+  #清理build依赖
+  apk del --no-network .build-deps; \
+  rm -rf /var/cache/apk/* ;\
+  rm -rf /tmp/*
 
 ~~~
 
+
+
+
 ## Support 技术支持
 
-​	需要其他的特定环境或则模块支持，可联系定制开发容器 ， Email: tekintian@gmail.com  QQ:932256355
 
+
+
+需要其他的特定环境或则模块支持，可联系定制开发容器 ， Email: tekintian@gmail.com  QQ:932256355
 
 
 如果您觉得本项目对您有用，请打赏支持开发，谢谢！
 
 ![donate](donate.png)
+
