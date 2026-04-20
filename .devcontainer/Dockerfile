@@ -1,0 +1,224 @@
+# ============================================================
+# Alpine DevContainer 通用模块化开发镜像
+# 功能：通过构建参数自由组合 Rust, Python, Go, C++, C#, Node
+# 数据库：仅含最小体积客户端及连接驱动（无数据库服务端）
+# 兼容：Alpine 3.20
+# ============================================================
+
+# ==================== 全局 ARG（仅用于 FROM） ====================
+ARG ALPINE_VERSION=3.20
+
+# ==================== 基础镜像 ====================
+FROM alpine:${ALPINE_VERSION}
+
+# ==================== 阶段内 ARG ====================
+ARG ALPINE_VERSION
+ARG NODE_VERSION=20.20.2
+ARG PYTHON_VERSION=3.11.15
+ARG GO_VERSION=1.22.5
+
+# 语言开关 (y 安装, n 不安装)
+ARG INSTALL_NODE="y"
+ARG INSTALL_PYTHON="y"
+ARG INSTALL_RUST="n"
+ARG INSTALL_GO="n"
+ARG INSTALL_CSHARP="n"
+ARG INSTALL_PYTHON2="n"
+
+# ==================== 环境变量 ====================
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHON_VERSION="${PYTHON_VERSION}" \
+    PYTHON_MAIN_VER="${PYTHON_VERSION%.*}" \
+    # 统一设置 PATH，不存在的路径不会报错
+    PATH="/usr/local/python${PYTHON_VERSION%.*}/bin:/usr/local/go/bin:/usr/local/node/bin:/root/.cargo/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+# ==================== 元数据 ====================
+LABEL maintainer="tekintian <tekintian@gmail.com>"
+LABEL description="Modular Alpine DevContainer: Node, Python, Rust, Go, C++, C# with minimal DB drivers"
+# ... (保留原有的 org.opencontainers.image 标签) ...
+LABEL org.opencontainers.image.authors="Tekin Tian <tekintian@gmail.com>"
+LABEL org.opencontainers.image.source="https://github.com/tekintian/alpine"
+LABEL org.opencontainers.image.title="Alpine Modular DevContainer"
+
+# ==================== 工作目录 ====================
+WORKDIR /workspace
+
+# ==================== 1. 最小化基础系统 + 数据库驱动(仅客户端+头文件) ====================
+RUN set -eux; \
+    apk update; \
+    apk add --no-cache \
+        build-base gcc g++ make cmake clang lld linux-headers musl-dev \
+        libgcc libstdc++ zlib libc-dev musl-utils \
+        libffi openssl expat  \
+        ncurses-libs readline libbz2 xz-libs \
+        git curl wget xz ca-certificates bash tzdata bash-completion \
+        vim nano coreutils  \
+        # 最小化数据库连接驱动 (不装服务端，仅装客户端和 C 语言头文件供其他语言编译链接)
+        mysql-client mariadb-connector-c-dev \
+        postgresql-client postgresql-dev \
+        sqlite-dev sqlite-libs; \
+    rm -rf /var/cache/apk/*
+
+# ==================== 2. Python 开发环境 ====================
+RUN set -eux; \
+    if [ "${INSTALL_PYTHON}" = "y" ]; then \
+        echo "---> 编译安装 Python ${PYTHON_VERSION}..."; \
+        apk add --no-cache --virtual .build-deps libffi-dev openssl-dev expat-dev libxml2-dev libxslt-dev yaml-dev jpeg-dev zlib-dev libnsl-dev; \
+        cd /tmp; \
+        wget -O Python.tar.xz https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tar.xz; \
+        tar -xJf Python.tar.xz; \
+        cd Python-${PYTHON_VERSION}; \
+        # 去除 --enable-optimizations 以极大缩短 DevContainer 构建时间
+        ./configure --prefix=/usr/local/python${PYTHON_MAIN_VER} --enable-ipv6 --with-system-expat --with-system-ffi --with-system-zlib --with-threads CC=gcc CFLAGS="-Os" LDFLAGS="-Wl,--as-needed"; \
+        make -j$(nproc); \
+        make install; \
+        ln -sf /usr/local/python${PYTHON_MAIN_VER}/bin/python${PYTHON_MAIN_VER} /usr/bin/python; \
+        ln -sf /usr/local/python${PYTHON_MAIN_VER}/bin/pip${PYTHON_MAIN_VER} /usr/bin/pip; \
+        # 安装纯 Python 实现的数据库驱动，体积最小且无 musl 编译问题
+        pip install --upgrade --break-system-packages pip setuptools wheel pymysql pg8000; \
+        cd /; rm -rf /tmp/*; \
+        apk del .build-deps || true; \
+        rm -rf /var/cache/apk/*; \
+    fi
+
+# ===================== 3. 编译安装 Python 2.7.18 =====================
+RUN set -eu; \
+    if [ "${INSTALL_PYTHON2}" = "y" ]; then \
+        echo "---> 编译安装 Python 2.7.18..."; \
+        cd /tmp; \
+        # 安装编译依赖
+        apk add --no-cache --virtual .build-deps \
+            gcc g++ make musl-dev \
+            libffi-dev openssl-dev expat-dev zlib-dev; \
+        \
+        wget https://www.python.org/ftp/python/2.7.18/Python-2.7.18.tar.xz; \
+        tar -xJf Python-2.7.18.tar.xz; \
+        cd Python-2.7.18; \
+        ./configure \
+            --build=x86_64-alpine-linux-mul \
+            --host=x86_64-alpine-linux-musl \
+            --prefix=/usr/local/python2.7 \
+            --enable-ipv6 \
+            --enable-optimizations \
+            --enable-shared \
+            --enable-unicode=ucs4 \
+            --with-system-expat \
+            --with-system-ffi \
+            --with-system-zlib \
+            --with-threads \
+            --without-ensurepip \
+            build_alias=x86_64-alpine-linux-musl \
+            host_alias=x86_64-alpine-linux-musl \
+            CC=gcc \
+            CFLAGS="-Os -fomit-frame-pointer -g" \
+            CPPFLAGS="-Os -fomit-frame-pointer" \
+            # 在这里加入 -Wl,-rpath, 将库路径直接写死进二进制文件中
+            LDFLAGS="-Wl,--as-needed -Wl,-rpath,/usr/local/python2.7/lib"; \
+        make -j$(nproc); \
+        make install; \
+        \
+        # ======= 链接libpython2.7.so.1.0到/usr/lib 为后续链接库路径提供支持 =========
+        ln -sf /usr/local/python2.7/lib/libpython2.7.so.1.0 /usr/lib/; \
+        ln -sf /usr/local/python2.7/bin/python2.7 /usr/bin/python2; \
+        \
+        # 安装 pip
+        wget https://bootstrap.pypa.io/pip/2.7/get-pip.py; \
+        /usr/bin/python2 get-pip.py; \
+        ln -sf /usr/local/python2.7/bin/pip2.7 /usr/bin/pip2; \
+        /usr/bin/pip2 install -U "setuptools==44.0.0" "wheel==0.37.1"; \
+        \
+        # 清理
+        cd /; rm -rf /tmp/*; \
+        apk del .build-deps || true; \
+        rm -rf /var/cache/apk/*; \
+    fi
+
+# ==================== 4. Go 开发环境 ====================
+RUN set -eux; \
+    if [ "${INSTALL_GO}" = "y" ]; then \
+        echo "---> 安装 Go ${GO_VERSION}..."; \
+        mkdir -p /usr/local/go; \
+        wget -O go.tar.gz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"; \
+        tar -xzf go.tar.gz -C /usr/local/go --strip-components=1; \
+        rm -rf go.tar.gz; \
+    fi
+
+# ==================== 5. Rust 开发环境 ====================
+RUN set -eux; \
+    if [ "${INSTALL_RUST}" = "y" ]; then \
+        echo "---> 安装 Rust..."; \
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable; \
+        rm -rf /var/cache/apk/*; \
+    fi
+
+# ==================== 6. C# (.NET 8) 开发环境 ====================
+RUN set -eux; \
+    if [ "${INSTALL_CSHARP}" = "y" ]; then \
+        echo "---> 安装 .NET 8 SDK..."; \
+        apk add --no-cache dotnet8-sdk icu-libs krb5-libs; \
+        rm -rf /var/cache/apk/*; \
+        # 设置 DOTNET_ROOT 环境变量
+        echo "export DOTNET_ROOT=/usr/lib/dotnet" > /etc/profile.d/dotnet.sh; \
+        chmod +x /etc/profile.d/dotnet.sh; \
+    fi
+
+# ==================== 7. Node.js 开发环境 ====================
+RUN set -eux; \
+    if [ "${INSTALL_NODE}" = "y" ]; then \
+        echo "---> 安装 Node.js ${NODE_VERSION}..."; \
+        mkdir -p /usr/local/node; \
+        curl -fsSLO --compressed "https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64-musl.tar.xz"; \
+        tar -xJf node-v${NODE_VERSION}-linux-x64-musl.tar.xz -C /usr/local/node --strip-components=1; \
+        npm config set registry https://registry.npmmirror.com/; \
+        rm -rf node-v${NODE_VERSION}-linux-x64-musl.tar.xz; \
+    fi
+
+# ==================== 8. 安装自定义 envsubst 工具 ====================
+RUN set -eux; \
+    cd /tmp; \
+    git clone https://github.com/tekintian/envsubst.git; \
+    cd envsubst; make && make install; \
+    cp /etc/apk/repositories /etc/apk/repositories.template; \
+    rm -rf /tmp/*
+
+# ==================== 入口脚本 (动态检测已安装的语言) ====================
+RUN cat > /usr/local/bin/entrypoint.sh <<'EOF'
+#!/bin/sh
+set -eu
+
+# ---- 动态处理 APK 镜像源 ----
+if [ -n "${APK_MIRROR:-}" ]; then
+    echo "🔧 检测到 APK_MIRROR，正在替换软件源域名为: ${APK_MIRROR}"
+    # 正则：匹配 http:// 或 https:// 后的任意域名，替换成指定的 APK_MIRROR
+    sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories
+fi
+
+echo "========================================="
+echo "  Alpine 模块化开发环境已就绪"
+echo "========================================="
+echo "📁 项目目录: /workspace"
+
+# 动态展示已安装的语言
+[ -x "$(command -v python)" ] && echo "🐍 Python:    $(python --version 2>&1)"
+[ -x "$(command -v python2)" ] && echo "🐍 Python2:    $(python2 --version 2>&1)"
+[ -x "$(command -v node)" ]    && echo "🟢 Node.js:   $(node --version 2>&1)"
+[ -x "$(command -v go)" ]      && echo "🐹 Go:        $(go version 2>&1)"
+[ -x "$(command -v cargo)" ]   && echo "🦀 Rust:      $(cargo --version 2>&1)"
+[ -x "$(command -v dotnet)" ]  && echo "🟣 C#/.NET:   $(dotnet --version 2>&1 | head -n 1)"
+[ -x "$(command -v gcc)" ]     && echo "⚙️  GCC:       $(gcc --version | head -n1)"
+[ -x "$(command -v clang)" ]   && echo "⚙️  Clang:     $(clang --version | head -n1)"
+
+echo "🗄️  DB Drivers: MySQL, PostgreSQL, SQLite (仅客户端及驱动库)"
+echo "💡 辅助工具:   envsubst ($(envsubst --version))"
+echo "========================================="
+exec "$@"
+EOF
+
+RUN chmod +x /usr/local/bin/entrypoint.sh; \
+    git config --system core.autocrlf input
+
+# ==================== 启动命令 ====================
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+CMD ["tail", "-f", "/dev/null"]
