@@ -7,7 +7,7 @@
 # https://github.com/tekintian/alpine
 #
 # Fail hard and fast
-set -eo pipefail
+set -eu
 
 WORK_DIR=$(cd $(dirname $0); pwd)
 
@@ -18,12 +18,6 @@ else
   ALPINE_VERSION=$1
 fi
 
-# 第二个参数默认是N 即表示不推送到远程
-if [ "x$2" = 'x' ]; then
-   LTAG="N"
-else
-  LTAG=$2
-fi
 
 
 # RELEASE_URL="https://github.com/tekintian/alpine/archive/refs/heads/master.tar.gz"
@@ -50,12 +44,6 @@ docker build -f ${WORK_DIR}/Dockerfile -t tekintian/alpine:${ALPINE_VERSION} \
     ${WORK_DIR}
 
 docker push tekintian/alpine:${ALPINE_VERSION}
-
-if [ "${LTAG}" != 'N' ];then
-    docker tag tekintian/alpine:${ALPINE_VERSION} tekintian/alpine:${LTAG}
-    docker push tekintian/alpine:${LTAG}
-fi
-
 
 docker tag tekintian/alpine:${ALPINE_VERSION} ghcr.io/tekintian/alpine:${ALPINE_VERSION}
 docker push ghcr.io/tekintian/alpine:${ALPINE_VERSION}

@@ -12,7 +12,7 @@ LABEL maintainer="TekinTian tekintian@gmail.com" \
       name="openjdk" \
       version="${JDK_NAME}" \
       description="${JDK_NAME} with Alpine ${VERSION} linux Docker images" \
-      url="http://dev.tekin.cn" \
+      url="http://ai.tekin.cn" \
       build.date="$BUILD_DATE" \
       repo.url="https://hub.docker.com/r/tekintian/alpine-openjdk"
 

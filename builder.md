@@ -62,7 +62,7 @@ RUN set -eux; \
 FROM alpine:${ALPINE_VERSION}
 
 LABEL org.opencontainers.image.authors="Tekin<tekintian@gmail.com>" \
-      org.opencontainers.image.description="alpine ${ALPINE_VERSION} linux with envsubst app, by http://dev.tekin.cn" \
+      org.opencontainers.image.description="alpine ${ALPINE_VERSION} linux with envsubst app, by http://ai.tekin.cn" \
       org.opencontainers.image.ref.name="alpine-envsubst" \
       org.opencontainers.image.source="https://github.com/tekintian/" \
       org.opencontainers.image.title="alpine ${ALPINE_VERSION} envsubst " \

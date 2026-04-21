@@ -5,24 +5,24 @@
 # 
 WORK_DIR=$(cd $(dirname $0); pwd)
 
-# for x in $(seq	6 17); \
+for x in $(seq	8 23); \
+do \
+
+echo "building Glibc alpine 3.${x}"
+./build_glibc.sh 3.${x}
+
+	for y in $(seq	28 35); \
+	 do \
+	 	sh ${WORK_DIR}/build_glibc.sh 3.${x} "2.${y}-r0"
+	done
+
+done
+
+# for x in $(seq	24 35); \
 # do \
 
 # # echo "building Glibc alpine 3.${x}"
-# ./build_glibc.sh 3.${x}
-
-# 	# for y in $(seq	28 35); \
-# 	#  do \
-# 	#  	sh ${WORK_DIR}/build_glibc.sh 3.${x} "2.${y}-r0"
-# 	# done
+# ./build_glibc.sh 3.15 2.${x}-r0
 
 # done
-
-for x in $(seq	24 35); \
-do \
-
-# echo "building Glibc alpine 3.${x}"
-./build_glibc.sh 3.15 2.${x}-r0
-
-done
 
