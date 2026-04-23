@@ -12,7 +12,7 @@ ARG BUILD_DATE
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
     BUILD_DATE=${BUILD_DATE} \
-    TZ=PRC \
+    TZ=Asia/Shanghai \
     SHARED_DIRECTORY=/exports \
     PERMITTED=* \
     READ_ONLY=rw \

@@ -93,7 +93,7 @@ RUN apk add tzdata && \
 FROM base
 COPY --from=enhancer /opt/enhancements/ /
 
-ENV TZ=PRC
+ENV TZ=Asia/Shanghai
 RUN ln -sf /usr/share/zoneinfo/PRC /etc/localtime
 ```
 
@@ -173,7 +173,7 @@ services:
   app:
     image: tekintian/alpine:3.5
     environment:
-      - TZ=PRC
+      - TZ=Asia/Shanghai
     volumes:
       - ./config.template:/config.template
     command: >

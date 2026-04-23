@@ -8,7 +8,7 @@ ARG BUILD_DATE
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
     BUILD_DATE=${BUILD_DATE} \
-    TZ=PRC
+    TZ=Asia/Shanghai
 
 LABEL maintainer="tekintian <tekintian@gmail.com>" \
       name="alpine" \
