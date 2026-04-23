@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # @Author: Tekin Tian
 # @Date:   2022-11-06 10:44:54
 # @Last Modified by:   Tekin Tian
@@ -35,6 +35,10 @@ log "Starting glibc build process"
 # 接收版本参数
 ALPINE_VERSION="${1:-3.20}"
 GLIBC_VERSION="${2:-2.35-r0}"
+# APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
+# 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
+# APK_MIRROR="dl-cdn.alpinelinux.org"
+APK_MIRROR="mirrors.ustc.edu.cn"
 
 log "Building Alpine ${ALPINE_VERSION} with glibc ${GLIBC_VERSION}"
 
@@ -73,6 +77,7 @@ docker build -f "${WORK_DIR}/glibc.Dockerfile" \
     --build-arg GLIBC_VERSION="${GLIBC_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg ENVSUBST_VERSION="2.2.0" \
+    --build-arg APK_MIRROR="${APK_MIRROR}" \
     "${WORK_DIR}"
 
 echo "✅ Build complete: tekintian/alpine-glibc:${ALPINE_VERSION}-glibc-${GLIBC_VERSION}"

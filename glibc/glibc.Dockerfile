@@ -6,6 +6,7 @@
 ARG ALPINE_VERSION="3.20"
 ARG GLIBC_VERSION="2.35-r0"
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 ARG ENVSUBST_VERSION="2.2.0"
 
 # ==================== Stage 1: 下载和编译 ====================
@@ -14,26 +15,36 @@ FROM alpine:${ALPINE_VERSION} AS builder
 ARG ALPINE_VERSION
 ARG GLIBC_VERSION
 ARG ENVSUBST_VERSION
+ARG APK_MIRROR
+
+# 配置 APK 镜像源
+RUN if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi
 
 RUN set -eux; \
 	apk update; \
 	apk add --no-cache ca-certificates wget curl; \
 	cd /tmp/; \
 	echo "Downloading sgerrand.rsa.pub key..."; \
-	wget --timeout=30 --tries=3 -O /etc/apk/keys/sgerrand.rsa.pub https://alpine-pkgs.sgerrand.com/sgerrand.rsa.pub || \
-	curl -f --retry 3 --retry-delay 5 -o /etc/apk/keys/sgerrand.rsa.pub https://alpine-pkgs.sgerrand.com/sgerrand.rsa.pub; \
+	wget --timeout=60 --tries=5 -O /etc/apk/keys/sgerrand.rsa.pub https://alpine-pkgs.sgerrand.com/sgerrand.rsa.pub || \
+	curl -f --retry 5 --retry-delay 10 --max-time 120 -o /etc/apk/keys/sgerrand.rsa.pub https://alpine-pkgs.sgerrand.com/sgerrand.rsa.pub; \
 	test -f /etc/apk/keys/sgerrand.rsa.pub || (echo "ERROR: sgerrand.rsa.pub download failed" && exit 1); \
 	echo "Downloading glibc packages..."; \
-	wget --timeout=30 --tries=3 -O glibc-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-${GLIBC_VERSION}.apk" || \
-	curl -f --retry 3 --retry-delay 5 -L -o glibc-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-${GLIBC_VERSION}.apk"; \
+	wget --timeout=60 --tries=5 -O glibc-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-${GLIBC_VERSION}.apk" || \
+	curl -f --retry 5 --retry-delay 10 --max-time 180 -L -o glibc-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-${GLIBC_VERSION}.apk"; \
 	test -f glibc-${GLIBC_VERSION}.apk || (echo "ERROR: glibc-${GLIBC_VERSION}.apk download failed" && exit 1); \
-	wget --timeout=30 --tries=3 -O glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk" || \
-	curl -f --retry 3 --retry-delay 5 -L -o glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk"; \
+	wget --timeout=60 --tries=5 -O glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk" || \
+	curl -f --retry 5 --retry-delay 10 --max-time 180 -L -o glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk"; \
 	test -f glibc-bin-${GLIBC_VERSION}.apk || (echo "ERROR: glibc-bin-${GLIBC_VERSION}.apk download failed" && exit 1); \
 	echo "All downloads completed successfully"
 
 # 编译 envsubst 和准备时区数据（使用 git clone 避免兼容性问题）
-RUN set -eux; \
+RUN set -ex; \
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi && \
+    apk update && \
     apk add --no-cache --virtual .build-deps \
         git \
         gcc \
@@ -63,6 +74,7 @@ ARG ALPINE_VERSION
 ARG GLIBC_VERSION
 ARG BUILD_DATE
 ARG ENVSUBST_VERSION
+ARG APK_MIRROR
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
     GLIBC_VERSION=${GLIBC_VERSION} \
@@ -95,8 +107,11 @@ COPY --from=builder /etc/apk/keys/sgerrand.rsa.pub /etc/apk/keys/
 # 复制 envsubst 和时区数据
 COPY --from=builder /opt/enhancements/ /
 
-RUN set -eux; \
-	apk update; \
+RUN set -ex; \
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi && \
+    apk update && \
 	apk add --no-cache tini su-exec ca-certificates wget; \
 	\
 	# 设置时区
@@ -108,7 +123,7 @@ RUN set -eux; \
 	\
 	# 安装 glibc
 	cd /tmp/; \
-	apk add --no-cache --allow-untrusted --overwrite glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk; \
+	apk add --no-cache --allow-untrusted glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk; \
 	/usr/glibc-compat/sbin/ldconfig /lib /usr/glibc-compat/lib; \
 	\
 	# 清理临时文件

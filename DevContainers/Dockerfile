@@ -206,10 +206,10 @@ RUN set -eux; \
         echo "---> 安装 Node.js ${NODE_VERSION}..."; \
         mkdir -p /usr/local/node; \
         NODE_TARBALL="/tmp/node-v${NODE_VERSION}-linux-x64-musl.tar.xz"; \
-        curl -fsSLO --compressed "https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64-musl.tar.xz" -o "${NODE_TARBALL}" || { \
+        curl -fsSL --compressed "https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64-musl.tar.xz" -o "${NODE_TARBALL}" || { \
             echo "❌ Failed to download Node.js from unofficial-builds, trying nodejs.org..."; \
-            curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -o "/tmp/node-v${NODE_VERSION}-linux-x64.tar.xz"; \
             NODE_TARBALL="/tmp/node-v${NODE_VERSION}-linux-x64.tar.xz"; \
+            curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -o "${NODE_TARBALL}"; \
         }; \
         if [ -f "${NODE_TARBALL}" ] && [ -s "${NODE_TARBALL}" ]; then \
             tar -xJf "${NODE_TARBALL}" -C /usr/local/node --strip-components=1; \
