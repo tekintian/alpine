@@ -50,7 +50,7 @@ ARG APK_MIRROR
 ENV ALPINE_VERSION=${ALPINE_VERSION:-3.20} \
     BUILD_DATE=${BUILD_DATE:-2026-01-01T00:00:00Z} \
     ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0} \
-    TZ=PRC
+    TZ=Asia/Shanghai
 
 LABEL maintainer="tekintian <tekintian@gmail.com>" \
       name="alpine" \
@@ -76,9 +76,7 @@ RUN set -eux; \
         sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
     fi && \
     chmod +x /usr/bin/envsubst && \
-    mkdir -p /usr/share/zoneinfo/Asia && \
     rm -f /etc/localtime && \
-    ln -sf /usr/share/zoneinfo/PRC /etc/localtime && \
-    ln -sf /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \
     rm -rf /var/cache/apk/* /tmp/*
