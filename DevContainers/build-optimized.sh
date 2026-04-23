@@ -17,7 +17,8 @@ WORK_DIR="${SCRIPT_DIR}"
 
 # APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
 # 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
-APK_MIRROR="mirrors.ustc.edu.cn"
+# APK_MIRROR="mirrors.ustc.edu.cn"
+APK_MIRROR="dl-cdn.alpinelinux.org"
 
 # ========================= 预设配置 =========================
 # 使用方式: ./build.sh --preset modern
