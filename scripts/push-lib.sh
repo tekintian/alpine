@@ -150,12 +150,29 @@ get_latest_alpine_version() {
     # 检查缓存是否有效
     if [ -f "$cache_file" ]; then
         local cache_time
-        cache_time=$(stat -f %m "$cache_file" 2>/dev/null || stat -c %Y "$cache_file" 2>/dev/null || echo 0)
+        # 兼容 macOS 和 Linux 的 stat 命令
+        if command -v stat >/dev/null 2>&1; then
+            # 尝试 macOS 格式
+            cache_time=$(stat -f %m "$cache_file" 2>/dev/null)
+            # 如果失败，尝试 Linux 格式
+            if [ -z "$cache_time" ] || ! echo "$cache_time" | grep -qE '^[0-9]+$'; then
+                cache_time=$(stat -c %Y "$cache_file" 2>/dev/null)
+            fi
+        fi
+        
+        # 如果无法获取时间戳，使用默认值 0
+        cache_time=${cache_time:-0}
+        
+        # 确保 cache_time 是数字
+        if ! echo "$cache_time" | grep -qE '^[0-9]+$'; then
+            cache_time=0
+        fi
+        
         local current_time
         current_time=$(date +%s)
         local age=$((current_time - cache_time))
         
-        if [ $age -lt $cache_ttl ]; then
+        if [ "$age" -lt "$cache_ttl" ] 2>/dev/null; then
             cat "$cache_file"
             return 0
         fi

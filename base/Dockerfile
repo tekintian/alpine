@@ -31,11 +31,12 @@ RUN set -ex; \
 	\
     cd /tmp && \
     apk add --no-cache tzdata && \
-    mkdir -p /opt/zoneinfo && \
+    mkdir -p /opt/zoneinfo/Asia && \
     cp -a /usr/share/zoneinfo/GMT /opt/zoneinfo/ && \
     cp -a /usr/share/zoneinfo/PRC /opt/zoneinfo/ && \
     cp -a /usr/share/zoneinfo/EST /opt/zoneinfo/ && \
     cp -a /usr/share/zoneinfo/UTC /opt/zoneinfo/ && \
+    cp -a /usr/share/zoneinfo/Asia/Shanghai /opt/zoneinfo/Asia/ && \
     apk del --no-network .build-deps && \
     rm -rf /var/cache/apk/* /tmp/*
 
