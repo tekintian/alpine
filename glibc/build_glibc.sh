@@ -87,8 +87,8 @@ ALPINE_VERSION="${POSITIONAL_ARGS[0]:-3.20}"
 GLIBC_VERSION="${POSITIONAL_ARGS[1]:-2.34-r0}"  # 默认使用支持 Java 8 的版本
 # APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
 # 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
-# APK_MIRROR="dl-cdn.alpinelinux.org"
-APK_MIRROR="mirrors.ustc.edu.cn"
+APK_MIRROR="dl-cdn.alpinelinux.org"
+# APK_MIRROR="mirrors.ustc.edu.cn"
 
 log "Building Alpine ${ALPINE_VERSION} with glibc ${GLIBC_VERSION} (I18N=${ENABLE_I18N})"
 
