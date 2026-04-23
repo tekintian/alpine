@@ -43,8 +43,12 @@ docker build -f "${WORK_DIR}/Dockerfile" \
 echo "✅ Alpine $ALPINE_VERSION 镜像构建完成！"
 
 # ====================== 智能推送 ======================
-# 判断是否为最新版本
-IS_LATEST=$(is_latest_version "$ALPINE_VERSION")
+# 判断是否为最新版本（添加错误处理）
+IS_LATEST=$(is_latest_version "$ALPINE_VERSION" 2>/dev/null || echo "false")
+
+echo ""
+echo "📋 版本信息: $ALPINE_VERSION (is_latest: $IS_LATEST)"
+echo ""
 
 # 使用通用推送函数（即使推送失败也不中断脚本）
 if smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"; then

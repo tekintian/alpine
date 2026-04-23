@@ -52,7 +52,7 @@ ARG APK_MIRROR
 ENV ALPINE_VERSION=${ALPINE_VERSION:-3.20} \
     BUILD_DATE=${BUILD_DATE:-2026-01-01T00:00:00Z} \
     ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0} \
-    TZ=PRC
+    TZ=Asia/Shanghai
 
 LABEL maintainer="tekintian <tekintian@gmail.com>" \
       name="alpine" \
