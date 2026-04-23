@@ -105,8 +105,8 @@ RUN set -eux; \
 	# 设置时区
 	mkdir -p /usr/share/zoneinfo/Asia && \
 	rm -f /etc/localtime && \
-	ln -s /usr/share/zoneinfo/PRC /etc/localtime && \
-	ln -s /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
+	ln -sf /usr/share/zoneinfo/PRC /etc/localtime && \
+	ln -sf /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
 	echo "Asia/Shanghai" > /etc/timezone && \
 	\
 	# 清理

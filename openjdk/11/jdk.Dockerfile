@@ -48,8 +48,8 @@ RUN set -eux; \
 	unzip -d /usr/share/ zoneinfo.zip ;\
 	rm -rf /etc/localtime ;\
 	mkdir -p /usr/share/zoneinfo/Asia ;\
-	ln -s /usr/share/zoneinfo/PRC /etc/localtime ;\
-	ln -s /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai ;\
+	ln -sf /usr/share/zoneinfo/PRC /etc/localtime ;\
+	ln -sf /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai ;\
 	echo "Asia/Shanghai" >  /etc/timezone ;\
 	rm -rf /var/cache/apk/* ;\
 	apk del --purge .build-deps; \

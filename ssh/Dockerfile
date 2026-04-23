@@ -11,6 +11,7 @@ FROM alpine:${ALPINE_VERSION}
 ARG ALPINE_VERSION
 ARG BUILD_DATE
 ARG ENVSUBST_VERSION
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
     BUILD_DATE=${BUILD_DATE} \
@@ -40,20 +41,24 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.keywords="alpine,ssh,openssh,ssh-server,remote-access,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
 
 RUN set -eux; \
+	if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi; \
+    apk update; \
 	# 安装 OpenSSH 服务器和依赖
 	apk add --no-cache \
 	    openssh-server \
 	    openrc \
 	    bash \
-	    libintl && \
+	    libintl \
+		tzdata && \
 	\
 	# 编译 envsubst（使用 git clone 避免兼容性问题）
 	apk add --no-cache --virtual .build-deps \
 	    git \
 	    gcc \
 	    make \
-	    libc-dev \
-	    tzdata && \
+	    libc-dev && \
 	cd /tmp && \
 	git clone --depth 1 --branch v${ENVSUBST_VERSION} \
 	    https://github.com/tekintian/envsubst.git && \
@@ -65,8 +70,8 @@ RUN set -eux; \
 	# 设置时区
 	mkdir -p /usr/share/zoneinfo/Asia && \
 	rm -f /etc/localtime && \
-	ln -s /usr/share/zoneinfo/PRC /etc/localtime && \
-	ln -s /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
+	ln -sf /usr/share/zoneinfo/PRC /etc/localtime && \
+	ln -sf /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
 	echo "Asia/Shanghai" > /etc/timezone && \
 	\
 	# 配置 SSH

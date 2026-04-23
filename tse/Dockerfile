@@ -6,11 +6,12 @@ ARG ALPINE_VERSION="3.20"
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG ENVSUBST_VERSION="2.1.0"
 
-FROM alpine:${ALPINE_VERSION}
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}
 
 ARG ALPINE_VERSION
 ARG BUILD_DATE
 ARG ENVSUBST_VERSION
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
     BUILD_DATE=${BUILD_DATE} \
@@ -36,37 +37,34 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.keywords="alpine,tini,su-exec,base-image,PRC,envsubst,tzdata,pid1,信号处理,轻量级,安全,Docker,多架构"
 
 RUN set -eux; \
+	if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi; \
+    apk update; \
 	# 安装 tini 和 su-exec
 	apk add --no-cache \
 	    tini \
 	    su-exec \
-	    libintl && \
+	    libintl \
+		tzdata && \
 	\
 	# 编译 envsubst（使用 git clone 避免兼容性问题）
-	apk add --no-cache --virtual .build-deps \
-	    git \
-	    gcc \
-	    make \
-	    libc-dev \
-	    tzdata && \
-	cd /tmp && \
-	git clone --depth 1 --branch v${ENVSUBST_VERSION} \
-	    https://github.com/tekintian/envsubst.git && \
-	cd envsubst && \
-	make && make install && \
-	chmod +x /usr/local/bin/envsubst && \
-	mv /usr/local/bin/envsubst /usr/bin/envsubst && \
-	\
-	# 设置时区
-	mkdir -p /usr/share/zoneinfo/Asia && \
-	rm -f /etc/localtime && \
-	ln -s /usr/share/zoneinfo/PRC /etc/localtime && \
-	ln -s /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
-	echo "Asia/Shanghai" > /etc/timezone && \
+	# apk add --no-cache --virtual .build-deps \
+	#     git \
+	#     gcc \
+	#     make \
+	#     libc-dev && \
+	# cd /tmp && \
+	# git clone --depth 1 --branch v${ENVSUBST_VERSION} \
+	#     https://github.com/tekintian/envsubst.git && \
+	# cd envsubst && \
+	# make && make install && \
+	# chmod +x /usr/local/bin/envsubst && \
+	# mv /usr/local/bin/envsubst /usr/bin/envsubst && \
 	\
 	# 清理
-	rm -rf /var/cache/apk/* /tmp/* && \
-	apk del --purge .build-deps
+	# apk del --purge .build-deps & \
+	rm -rf /var/cache/apk/* /tmp/* 
 
 # 默认使用 tini 作为入口点
 ENTRYPOINT ["/sbin/tini", "--"]

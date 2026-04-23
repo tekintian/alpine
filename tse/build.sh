@@ -20,6 +20,10 @@ fi
 # 接收参数
 ALPINE_VERSION="${1:-3.20}"
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
+# APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
+# 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
+APK_MIRROR="mirrors.ustc.edu.cn"
+echo "  Using APK mirror: ${APK_MIRROR}"
 
 echo "========================================="
 echo "  Building TSE (Tini + Su-exec)"
@@ -31,6 +35,7 @@ docker build -f "${WORK_DIR}/Dockerfile" \
     -t tekintian/alpine:${ALPINE_VERSION}-tse \
     --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
+    --build-arg APK_MIRROR="${APK_MIRROR}" \
     "${WORK_DIR}"
 
 echo ""

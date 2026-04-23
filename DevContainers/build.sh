@@ -76,6 +76,8 @@ docker build \
     --build-arg INSTALL_RUST="${INSTALL_RUST}" \
     --build-arg INSTALL_CSHARP="${INSTALL_CSHARP}" \
     --build-arg DISABLE_PYTHON_TESTS="y" \
+    --build-arg BUILD_DATE="$(date +%Y-%m-%dT%H:%M:%S)" \
+    --build-arg DEV_VERSION="${IMAGE_VERSION}" \
     -f Dockerfile .
 
 # ========================= 2. 推送全部 =========================
