@@ -14,7 +14,9 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")"; pwd)"
-ENV_FILE="${SCRIPT_DIR}/.env"
+ENV_FILE="$(dirname ${SCRIPT_DIR})/.env"
+
+echo "${ENV_FILE}"
 
 # 颜色输出
 RED='\033[0;31m'

@@ -28,7 +28,6 @@ RUN set -ex; \
 	cd envsubst && \
 	make && make install && \
 	chmod +x /usr/local/bin/envsubst && \
-	mv /usr/local/bin/envsubst /usr/bin/envsubst && \
 	\
     cd /tmp && \
     apk add --no-cache tzdata && \
