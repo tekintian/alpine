@@ -2,6 +2,11 @@
 # 注意：此镜像仅提供 glibc 支持，不包含 JRE/JDK
 # 请使用 openjdk/ 目录中的镜像来运行 Java 应用
 # @author tekintian
+#
+# 为什么使用多阶段构建？
+# - envsubst 需要从源码编译（需要 gcc, make, git 等）
+# - 编译完成后只需要二进制文件，不需要编译工具
+# - 多阶段构建可以显著减小最终镜像体积
 
 ARG ALPINE_VERSION="3.20"
 ARG GLIBC_VERSION="2.35-r1"  # 最新版本，如需 Java 8 支持请使用 2.34-r0
@@ -9,7 +14,11 @@ ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 ARG ENVSUBST_VERSION="2.2.0"
 
-# ==================== Stage 1: 下载和编译 ====================
+# ==================== Stage 1: Builder（下载 + 编译）====================
+# 此阶段用于：
+# 1. 下载 glibc APK 包和 GPG 密钥
+# 2. 从源码编译 envsubst
+# 3. 准备时区数据
 FROM alpine:${ALPINE_VERSION} AS builder
 
 ARG ALPINE_VERSION
@@ -37,7 +46,10 @@ RUN set -eux; \
 	wget --timeout=60 --tries=5 -O glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk" || \
 	curl -f --retry 5 --retry-delay 10 --max-time 180 -L -o glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk"; \
 	test -f glibc-bin-${GLIBC_VERSION}.apk || (echo "ERROR: glibc-bin-${GLIBC_VERSION}.apk download failed" && exit 1); \
-	echo "All downloads completed successfully"
+	echo "All downloads completed successfully"; \
+	mkdir -p /opt/glibc-packages && \
+	cp glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk /opt/glibc-packages/ && \
+	echo "glibc packages saved to /opt/glibc-packages/"
 
 # 编译 envsubst 和准备时区数据（使用 git clone 避免兼容性问题）
 RUN set -ex; \
@@ -67,7 +79,11 @@ RUN set -ex; \
     apk del .build-deps && \
     rm -rf /var/cache/apk/* /tmp/*
 
-# ==================== Stage 2: 最终镜像 ====================
+# ==================== Stage 2: Final（最小化运行时镜像）====================
+# 此阶段只包含：
+# - 运行时必需的文件（glibc, envsubst, 时区数据）
+# - 不包含编译工具（gcc, make, git 等）
+# - 显著减小镜像体积
 FROM alpine:${ALPINE_VERSION}
 
 ARG ALPINE_VERSION
@@ -101,7 +117,7 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.keywords="alpine,glibc,java,base-image,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
 
 # 复制 glibc 包和密钥
-COPY --from=builder /tmp/*.apk /tmp/
+COPY --from=builder /opt/glibc-packages/*.apk /tmp/
 COPY --from=builder /etc/apk/keys/sgerrand.rsa.pub /etc/apk/keys/
 
 # 复制 envsubst 和时区数据
