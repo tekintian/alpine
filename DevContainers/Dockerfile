@@ -2,7 +2,14 @@
 # Alpine DevContainer 通用模块化开发镜像
 # 功能：通过构建参数自由组合 Rust, Python, Go, C++, C#, Node
 # 数据库：仅含最小体积客户端及连接驱动（无数据库服务端）
-# 兼容：Alpine 3.20
+# 兼容：Alpine 3.20+
+# 
+# 优化特性：
+# - 增加高频开发工具 (jq, gdb, htop, pkgconf 等)
+# - Python 3 编译优化 (可选禁用测试模块节省 30-50MB)
+# - Python 2.7 启用 --enable-optimizations (PGO 优化，提升性能)
+# - Python 2.7 保留 --without-ensurepip (配合 get-pip.py 使用)
+# - 添加 Python 2.7 EOL 警告
 # ============================================================
 
 # ==================== 全局 ARG（仅用于 FROM） ====================
@@ -24,6 +31,9 @@ ARG INSTALL_RUST="n"
 ARG INSTALL_GO="n"
 ARG INSTALL_CSHARP="n"
 ARG INSTALL_PYTHON2="n"
+
+# Python 编译选项
+ARG DISABLE_PYTHON_TESTS="y"  # 默认禁用测试模块以节省空间
 
 # ==================== 环境变量 ====================
 ENV PYTHONUNBUFFERED=1 \
@@ -49,10 +59,22 @@ WORKDIR /workspace
 RUN set -eux; \
     apk update; \
     apk add --no-cache \
+        # 编译工具链
         build-base gcc g++ make cmake clang lld linux-headers musl-dev \
+        pkgconf autoconf automake libtool \
+        # 调试工具
+        gdb strace ltrace file \
+        # 数据处理工具
+        jq yq \
+        # 系统监控
+        htop tree \
+        # 网络工具
+        net-tools iproute2 bind-tools \
+        # 运行时库
         libgcc libstdc++ zlib libc-dev musl-utils \
         libffi openssl expat  \
         ncurses-libs readline libbz2 xz-libs \
+        # 基础工具
         git curl wget xz ca-certificates bash tzdata bash-completion \
         vim nano coreutils  \
         # 最小化数据库连接驱动 (不装服务端，仅装客户端和 C 语言头文件供其他语言编译链接)
@@ -70,8 +92,25 @@ RUN set -eux; \
         wget -O Python.tar.xz https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYTHON_VERSION}.tar.xz; \
         tar -xJf Python.tar.xz; \
         cd Python-${PYTHON_VERSION}; \
-        # 去除 --enable-optimizations 以极大缩短 DevContainer 构建时间
-        ./configure --prefix=/usr/local/python${PYTHON_MAIN_VER} --enable-ipv6 --with-system-expat --with-system-ffi --with-system-zlib --with-threads CC=gcc CFLAGS="-Os" LDFLAGS="-Wl,--as-needed"; \
+        # 准备编译选项
+        CONFIG_OPTS="--prefix=/usr/local/python${PYTHON_MAIN_VER} \
+            --enable-ipv6 \
+            --with-system-expat \
+            --with-system-ffi \
+            --with-system-zlib \
+            --with-threads \
+            CC=gcc \
+            CFLAGS=\"-Os\" \
+            LDFLAGS=\"-Wl,--as-needed\""; \
+        # 条件禁用测试模块（如果 configure 支持）
+        if [ "${DISABLE_PYTHON_TESTS}" = "y" ] && ./configure --help | grep -q "disable-test-modules"; then \
+            CONFIG_OPTS="$CONFIG_OPTS --disable-test-modules"; \
+            echo "   ℹ️  Test modules disabled (saves ~30-50MB)"; \
+        else \
+            echo "   ℹ️  Test modules enabled or not supported by this version"; \
+        fi; \
+        # 编译安装
+        ./configure $CONFIG_OPTS; \
         make -j$(nproc); \
         make install; \
         ln -sf /usr/local/python${PYTHON_MAIN_VER}/bin/python${PYTHON_MAIN_VER} /usr/bin/python; \
@@ -86,6 +125,7 @@ RUN set -eux; \
 # ===================== 3. 编译安装 Python 2.7.18 =====================
 RUN set -eu; \
     if [ "${INSTALL_PYTHON2}" = "y" ]; then \
+        echo "⚠️  WARNING: Python 2.7 is EOL! Use only for legacy projects."; \
         echo "---> 编译安装 Python 2.7.18..."; \
         cd /tmp; \
         # 安装编译依赖
@@ -97,7 +137,7 @@ RUN set -eu; \
         tar -xJf Python-2.7.18.tar.xz; \
         cd Python-2.7.18; \
         ./configure \
-            --build=x86_64-alpine-linux-mul \
+            --build=x86_64-alpine-linux-musl \
             --host=x86_64-alpine-linux-musl \
             --prefix=/usr/local/python2.7 \
             --enable-ipv6 \
@@ -114,7 +154,6 @@ RUN set -eu; \
             CC=gcc \
             CFLAGS="-Os -fomit-frame-pointer -g" \
             CPPFLAGS="-Os -fomit-frame-pointer" \
-            # 在这里加入 -Wl,-rpath, 将库路径直接写死进二进制文件中
             LDFLAGS="-Wl,--as-needed -Wl,-rpath,/usr/local/python2.7/lib"; \
         make -j$(nproc); \
         make install; \

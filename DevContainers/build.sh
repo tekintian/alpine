@@ -75,6 +75,7 @@ docker build \
     --build-arg INSTALL_GO="${INSTALL_GO}" \
     --build-arg INSTALL_RUST="${INSTALL_RUST}" \
     --build-arg INSTALL_CSHARP="${INSTALL_CSHARP}" \
+    --build-arg DISABLE_PYTHON_TESTS="y" \
     -f Dockerfile .
 
 # ========================= 2. 推送全部 =========================
