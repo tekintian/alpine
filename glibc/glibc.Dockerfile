@@ -4,7 +4,7 @@
 # @author tekintian
 
 ARG ALPINE_VERSION="3.20"
-ARG GLIBC_VERSION="2.35-r0"
+ARG GLIBC_VERSION="2.35-r1"  # 最新版本，如需 Java 8 支持请使用 2.34-r0
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 ARG ENVSUBST_VERSION="2.2.0"

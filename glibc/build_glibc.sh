@@ -34,7 +34,7 @@ log "Starting glibc build process"
 
 # 接收版本参数
 ALPINE_VERSION="${1:-3.20}"
-GLIBC_VERSION="${2:-2.35-r0}"
+GLIBC_VERSION="${2:-2.35-r1}"  # 最新版本，如需 Java 8 支持请使用 2.34-r0
 # APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
 # 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
 # APK_MIRROR="dl-cdn.alpinelinux.org"
