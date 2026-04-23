@@ -46,11 +46,15 @@ push_to_registry() {
     fi
     
     echo "   📤 Pushing ${target_image}..."
-    if docker push "${target_image}" 2>&1 | grep -qE "(Pushed|pushed|Digest)"; then
+    if docker push "${target_image}" > /tmp/docker_push_output.log 2>&1; then
         echo "   ✅ Pushed"
+        rm -f /tmp/docker_push_output.log
         return 0
     else
         echo "   ❌ Failed to push"
+        echo "   Debug output:"
+        cat /tmp/docker_push_output.log
+        rm -f /tmp/docker_push_output.log
         return 1
     fi
 }
@@ -87,12 +91,16 @@ smart_push() {
         echo ""
         echo "📦 Docker Hub:"
         push_to_registry "${source_image}" "docker.io/${source_image}"
+        # 推送成功后删除临时标签
+        docker rmi "docker.io/${source_image}" 2>/dev/null || true
         
         # 如果是最新版本，推送 latest 标签
         if [ "$is_latest" = "true" ]; then
             local source_latest="${DOCKER_HUB_USER}/${image_name}:latest"
             docker tag "${source_image}" "${source_latest}"
             push_to_registry "${source_latest}" "docker.io/${source_latest}"
+            # 推送成功后删除临时标签
+            docker rmi "docker.io/${source_latest}" 2>/dev/null || true
             docker rmi "${source_latest}" 2>/dev/null || true
         fi
     fi
@@ -102,11 +110,14 @@ smart_push() {
     echo "📦 GitHub GHCR:"
     local ghcr_image="${GHCR_HOST}/${GHCR_USER}/${image_name}:${version}"
     push_to_registry "${source_image}" "${ghcr_image}"
+    # 推送成功后删除临时标签
+    docker rmi "${ghcr_image}" 2>/dev/null || true
     
     if [ "$is_latest" = "true" ]; then
         local ghcr_latest="${GHCR_HOST}/${GHCR_USER}/${image_name}:latest"
         docker tag "${source_image}" "${ghcr_latest}"
         push_to_registry "${ghcr_latest}" "${ghcr_latest}"
+        # 推送成功后删除临时标签
         docker rmi "${ghcr_latest}" 2>/dev/null || true
     fi
     
@@ -115,11 +126,14 @@ smart_push() {
     echo "📦 阿里云:"
     local aliyun_image="${ALIYUN_HOST}/${ALIYUN_NAMESPACE}/${image_name}:${version}"
     push_to_registry "${source_image}" "${aliyun_image}"
+    # 推送成功后删除临时标签
+    docker rmi "${aliyun_image}" 2>/dev/null || true
     
     if [ "$is_latest" = "true" ]; then
         local aliyun_latest="${ALIYUN_HOST}/${ALIYUN_NAMESPACE}/${image_name}:latest"
         docker tag "${source_image}" "${aliyun_latest}"
         push_to_registry "${aliyun_latest}" "${aliyun_latest}"
+        # 推送成功后删除临时标签
         docker rmi "${aliyun_latest}" 2>/dev/null || true
     fi
     
