@@ -90,9 +90,8 @@ smart_push() {
     if [ "$build_env" = "github" ]; then
         echo ""
         echo "📦 Docker Hub:"
+        # Docker Hub 推送时，源镜像本身就是 docker.io 格式，不需要额外打标签再删除
         push_to_registry "${source_image}" "docker.io/${source_image}"
-        # 推送成功后删除临时标签
-        docker rmi "docker.io/${source_image}" 2>/dev/null || true
         
         # 如果是最新版本，推送 latest 标签
         if [ "$is_latest" = "true" ]; then
@@ -100,7 +99,6 @@ smart_push() {
             docker tag "${source_image}" "${source_latest}"
             push_to_registry "${source_latest}" "docker.io/${source_latest}"
             # 推送成功后删除临时标签
-            docker rmi "docker.io/${source_latest}" 2>/dev/null || true
             docker rmi "${source_latest}" 2>/dev/null || true
         fi
     fi
