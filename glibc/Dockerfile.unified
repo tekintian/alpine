@@ -63,7 +63,7 @@ RUN set -ex; \
         sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
     fi && \
     apk update && \
-    apk add --no-cache ca-certificates wget curl; \
+    apk add --no-cache ca-certificates wget curl tini su-exec; \
     \
     # 下载 glibc 相关包
     cd /tmp/; \
