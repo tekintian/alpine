@@ -8,6 +8,11 @@ For more info about [TIME ZONE](https://timezonedb.com/time-zones)
 
 查看image中的文件 docker run --rm alpine:edge ls /usr/bin/
 
+## 📚 文档
+
+- **[Docker 镜像优化最佳实践](docs/README.md)** - 完整的镜像大小优化指南
+- **[快速参考卡](docs/DOCKER_OPTIMIZATION_QUICK_REFERENCE.md)** - 30秒速查指南
+
 ## 国内镜像加速
 ~~~sh
 # 
@@ -55,6 +60,26 @@ cd glibc
 
 # 构建指定alpine版本，默认 glibc版本 2.28-r0
 ./build.sh 3.16
+~~~
+
+### OpenJDK 镜像构建（支持多源切换）
+
+**重要**: OpenJDK 镜像现已支持智能多源切换，解决国内访问 GitHub 慢的问题。
+
+详见：[openjdk/MULTI_SOURCE_GUIDE.md](openjdk/MULTI_SOURCE_GUIDE.md)
+
+~~~shell
+cd openjdk/17
+
+# 方式一：使用本地资源（最快，推荐）
+./prepare-resources.sh 3.20  # 准备资源文件
+docker build --build-arg USE_LOCAL_RESOURCES=true -t myimage .
+
+# 方式二：使用自定义镜像源
+docker build --build-arg RESOURCE_MIRROR=https://your-mirror.com -t myimage .
+
+# 方式三：直接从 GitHub 下载（默认）
+./build.sh 3.20
 ~~~
 
 

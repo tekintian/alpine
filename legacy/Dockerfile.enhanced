@@ -1,0 +1,82 @@
+# Alpine Legacy 增强版 Dockerfile
+# 用于 3.0-3.8 版本，添加时区和 envsubst 支持
+# 
+# 使用方法：
+# 1. 准备 rootfs.tar.xz
+# 2. 使用此 Dockerfile 构建
+# 3. 或者使用 build.sh 脚本自动化
+
+ARG ALPINE_VERSION="3.5"
+ARG BUILD_DATE="2026-01-01T00:00:00Z"
+ARG ENVSUBST_VERSION="2.1.0"
+
+# ==================== Stage 1: 基础系统 ====================
+FROM scratch AS base
+ADD rootfs.tar.xz /
+
+# ==================== Stage 2: 增强系统 ====================
+FROM alpine:${ALPINE_VERSION} AS enhancer
+
+ARG ALPINE_VERSION
+ARG ENVSUBST_VERSION
+
+# 安装 envsubst 和时区数据
+# 注意：使用 git clone 避免 strip-components 兼容性问题（3.0-3.4）
+RUN set -ex; \
+    apk update && \
+    apk add --no-cache --virtual .build-deps \
+        ca-certificates \
+        git \
+        gcc \
+        make \
+        libc-dev && \
+    cd /tmp && \
+    git clone --depth 1 --branch v${ENVSUBST_VERSION} \
+        https://github.com/tekintian/envsubst.git && \
+    cd envsubst && \
+    make && \
+    make install && \
+    apk add --no-cache tzdata && \
+    mkdir -p /opt/enhancements/usr/bin && \
+    cp /usr/local/bin/envsubst /opt/enhancements/usr/bin/ && \
+    mkdir -p /opt/enhancements/usr/share/zoneinfo && \
+    cp -a /usr/share/zoneinfo/PRC /opt/enhancements/usr/share/zoneinfo/ && \
+    cp -a /usr/share/zoneinfo/GMT /opt/enhancements/usr/share/zoneinfo/ && \
+    cp -a /usr/share/zoneinfo/UTC /opt/enhancements/usr/share/zoneinfo/ && \
+    cp -a /usr/share/zoneinfo/EST /opt/enhancements/usr/share/zoneinfo/ && \
+    apk del .build-deps && \
+    rm -rf /var/cache/apk/* /tmp/*
+
+# ==================== Stage 3: 合并 ====================
+FROM base
+
+ARG ALPINE_VERSION
+ARG BUILD_DATE
+ARG ENVSUBST_VERSION
+
+ENV ALPINE_VERSION=${ALPINE_VERSION} \
+    BUILD_DATE=${BUILD_DATE} \
+    ENVSUBST_VERSION=${ENVSUBST_VERSION} \
+    TZ=PRC
+
+LABEL maintainer="tekintian <tekintian@gmail.com>" \
+      name="alpine" \
+      version="${ALPINE_VERSION}" \
+      org.opencontainers.image.authors="tekintian <tekintian@gmail.com>" \
+      org.opencontainers.image.source="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.url="https://ai.tekin.cn/" \
+      org.opencontainers.image.documentation="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.title="alpine (Alpine ${ALPINE_VERSION})" \
+      org.opencontainers.image.description="Alpine ${ALPINE_VERSION} Legacy 镜像，集成 PRC 时区和 envsubst 工具，轻量级、安全、精简的 Docker 基础镜像。支持多架构，适用于各种应用场景，构建时间 ${BUILD_DATE}。" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${ALPINE_VERSION}" \
+      org.opencontainers.image.vendor="tekintian" \
+      org.opencontainers.image.base.name="alpine:${ALPINE_VERSION}" \
+      org.opencontainers.image.keywords="alpine,base-image,PRC,envsubst,tzdata,legacy,轻量级,安全,Docker,多架构"
+
+COPY --from=enhancer /opt/enhancements/ /
+
+RUN ln -sf /usr/share/zoneinfo/PRC /etc/localtime && \
+    echo "Asia/Shanghai" > /etc/timezone
+
+CMD ["/bin/sh"]

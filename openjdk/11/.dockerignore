@@ -1,0 +1,17 @@
+# Docker ignore file for openjdk/11
+
+# Ignore resources directory by default (only include when needed)
+resources/
+
+# Ignore documentation and scripts
+*.md
+*.sh
+!Dockerfile
+
+# Ignore git files
+.git
+.gitignore
+
+# Ignore OS files
+.DS_Store
+Thumbs.db

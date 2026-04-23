@@ -1,0 +1,28 @@
+# Environment variables (contains credentials)
+.env
+
+# Docker
+rootfs.tar.xz
+*.tar.gz
+
+# Build artifacts
+build/
+dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+build.log
+
+# Cache
+/tmp/alpine-latest-version.cache

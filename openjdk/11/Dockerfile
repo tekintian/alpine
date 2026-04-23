@@ -1,0 +1,85 @@
+ARG VERSION="3.20"
+ARG BUILD_DATE="2026-01-01T00:00:00Z"
+ARG JDK_NAME="openjdk11-jre-headless"
+ARG JAVA_HOME="/usr/lib/jvm/java-11-openjdk"
+ARG ENVSUBST_VERSION="2.1.0"
+
+FROM alpine:${VERSION}
+
+ARG VERSION
+ARG BUILD_DATE
+ARG JDK_NAME
+ARG JAVA_HOME
+ARG ENVSUBST_VERSION
+
+ENV ALPINE_VERSION=${VERSION} \
+    BUILD_DATE=${BUILD_DATE} \
+    JDK_NAME=${JDK_NAME} \
+    JAVA_HOME=${JAVA_HOME} \
+    ENVSUBST_VERSION=${ENVSUBST_VERSION} \
+    PATH=${JAVA_HOME}/bin:${PATH} \
+    CLASSPATH=.:${JAVA_HOME}/lib \
+    TZ=PRC \
+    LANG=C.UTF-8 \
+    LANGUAGE=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+LABEL maintainer="tekintian <tekintian@gmail.com>" \
+      name="alpine-openjdk" \
+      version="${VERSION}-${JDK_NAME}" \
+      org.opencontainers.image.authors="tekintian <tekintian@gmail.com>" \
+      org.opencontainers.image.source="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.url="https://ai.tekin.cn/" \
+      org.opencontainers.image.documentation="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.title="alpine-openjdk (Alpine ${VERSION} with OpenJDK ${JDK_NAME})" \
+      org.opencontainers.image.description="Alpine ${VERSION} 基础镜像，集成 ${JDK_NAME}、PRC 时区和 envsubst 工具。专为运行 Java 11 应用程序设计，轻量级、安全、精简的 Docker 基础镜像。支持多架构，适用于各种 Java 11 应用场景，构建时间 ${BUILD_DATE}。" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}-${JDK_NAME}" \
+      org.opencontainers.image.vendor="tekintian" \
+      org.opencontainers.image.base.name="alpine:${VERSION}" \
+      org.opencontainers.image.keywords="alpine,openjdk,java,jre,jdk11,java11,base-image,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
+
+RUN set -eux; \
+	apk update && \
+	\
+	# 安装 JDK/JRE 和依赖
+	if [ "${VERSION}" = "3.3" ]; then \
+	  apk add --no-cache libintl ${JDK_NAME} su-exec; \
+	else \
+	  apk add --no-cache libintl ${JDK_NAME} tini su-exec; \
+	fi && \
+	\
+	# 清理 JDK 文档
+	cd ${JAVA_HOME} && rm -rf ASSEMBLY_EXCEPTION README LICENSE && \
+	if [ -d ${JAVA_HOME}/jre ]; then \
+	  cd ${JAVA_HOME}/jre && rm -rf ASSEMBLY_EXCEPTION README LICENSE; \
+	fi && \
+	\
+	# 编译 envsubst（使用 git clone 避免兼容性问题）
+	apk add --no-cache --virtual .build-deps \
+	    git \
+	    gcc \
+	    make \
+	    libc-dev \
+	    tzdata && \
+	cd /tmp && \
+	git clone --depth 1 --branch v${ENVSUBST_VERSION} \
+	    https://github.com/tekintian/envsubst.git && \
+	cd envsubst && \
+	make && make install && \
+	chmod +x /usr/local/bin/envsubst && \
+	mv /usr/local/bin/envsubst /usr/bin/envsubst && \
+	\
+	# 设置时区
+	mkdir -p /usr/share/zoneinfo/Asia && \
+	rm -f /etc/localtime && \
+	ln -s /usr/share/zoneinfo/PRC /etc/localtime && \
+	ln -s /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
+	echo "Asia/Shanghai" > /etc/timezone && \
+	\
+	# 清理
+	rm -rf /var/cache/apk/* /tmp/* && \
+	apk del --purge .build-deps
+
+# Override stop signal to stop process gracefully
+STOPSIGNAL SIGQUIT

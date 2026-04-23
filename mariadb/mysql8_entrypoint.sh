@@ -4,7 +4,7 @@ set -eo pipefail
 # set -x
 
 # if command starts with an option, prepend mysqld
-if [ "${1:0:1}" = '-' ]; then
+if [ "${1#-}" != "$1" ]; then
   set -- mysqld_safe "$@"
 fi
 
@@ -19,7 +19,7 @@ file_env() {
   file_var_value=$(printenv $file_var || true)
   default_value=$2
 
-  if [ -n "$var_value" -a -n "$file_var_value" ]; then
+  if [ -n "$var_value" ] && [ -n "$file_var_value" ]; then
     echo >&2 "error: both $var and $file_var are set (but are exclusive)"
     exit 1
   fi
@@ -40,7 +40,7 @@ file_env() {
 # latter only show values present in config files, and not server defaults
 _get_config() {
   conf="$1"
-  mysqld --verbose --help --log-bin-index="$(mktemp -u)" 2>/dev/null | awk '$1 == "'"$conf"'" { print $2; exit }'
+  mysqld --verbose --help --log-bin-index="$(mktemp -u)" 2>/dev/null | awk '$1 == "'"$conf"'" { print $2; exit }' || true
 }
 
 DATA_DIR="$(_get_config 'datadir')"
@@ -48,7 +48,7 @@ DATA_DIR="$(_get_config 'datadir')"
 # Initialize database if necessary
 if [ ! -d "$DATA_DIR/mysql" ]; then
   file_env 'MYSQL_ROOT_PASSWORD'
-  if [ -z "$MYSQL_ROOT_PASSWORD" -a -z "$MYSQL_ALLOW_EMPTY_PASSWORD" -a -z "$MYSQL_RANDOM_ROOT_PASSWORD" ]; then
+  if [ -z "$MYSQL_ROOT_PASSWORD" ] && [ -z "$MYSQL_ALLOW_EMPTY_PASSWORD" ] && [ -z "$MYSQL_RANDOM_ROOT_PASSWORD" ]; then
     echo >&2 'error: database is uninitialized and password option is not specified '
     echo >&2 '  You need to specify one of MYSQL_ROOT_PASSWORD, MYSQL_ALLOW_EMPTY_PASSWORD and MYSQL_RANDOM_ROOT_PASSWORD'
     exit 1
@@ -56,16 +56,65 @@ if [ ! -d "$DATA_DIR/mysql" ]; then
 
   mkdir -p "$DATA_DIR"
   chown mysql: "$DATA_DIR"
+  
+  # 创建 socket 目录
+  mkdir -p /var/run/mysqld
+  chown -R mysql:mysql /var/run/mysqld
+  
+  # 确保配置目录存在
+  mkdir -p /etc/mysql/conf.d
 
   echo 'Initializing database'
   mysql_install_db --user=mysql --datadir="$DATA_DIR" --rpm
   chown -R mysql: "$DATA_DIR"
   echo 'Database initialized'
+  
+  # 生成配置文件
+  CONFIG_TEMPLATE="/etc/mysql/my.cnf.template"
+  CONFIG_FILE="/etc/mysql/conf.d/custom.cnf"
+  if [ -f "$CONFIG_TEMPLATE" ]; then
+    echo "Generating configuration file..."
+    
+    # 读取模板并替换简单变量
+    base_config=$(envsubst < "$CONFIG_TEMPLATE")
+    
+    # 移除所有包含 ${VAR:+value} 语法的行（这些需要特殊处理）
+    base_config=$(echo "$base_config" | grep -v '^${MYSQL_.*:+')
+    
+    # 根据开关变量添加二进制日志配置到 [mysqld] 段
+    if [ "${MYSQL_ENABLE_BINLOG:-0}" = "1" ] || [ "${MYSQL_ENABLE_BINLOG:-false}" = "true" ]; then
+      # 在 [mysqld] 段后插入二进制日志配置
+      binlog_config="# Binary logging configuration (enabled by MYSQL_ENABLE_BINLOG)\nlog-bin=${MYSQL_LOG_BIN:-mysql-bin}\nbinlog_format=${MYSQL_BINLOG_FORMAT:-ROW}"
+      [ -n "$MYSQL_EXPIRE_LOGS_DAYS" ] && binlog_config="$binlog_config\nexpire_logs_days=$MYSQL_EXPIRE_LOGS_DAYS"
+      [ -n "$MYSQL_MAX_BINLOG_SIZE" ] && binlog_config="$binlog_config\nmax_binlog_size=$MYSQL_MAX_BINLOG_SIZE"
+      [ -n "$MYSQL_SYNC_BINLOG" ] && binlog_config="$binlog_config\nsync_binlog=$MYSQL_SYNC_BINLOG"
+      
+      # 使用 sed 在 [mysqld] 后插入配置
+      base_config=$(echo "$base_config" | sed "/^\[mysqld\]/a \\
+$binlog_config")
+      echo "Binary logging enabled."
+    fi
+    
+    # 确保启用网络监听（覆盖 Alpine 默认配置）
+    base_config=$(echo "$base_config" | sed '/^\[mysqld\]/a skip-networking=0')
+    
+    # 写入配置文件
+    echo "$base_config" > "$CONFIG_FILE"
+    echo "Configuration generated successfully."
+  fi
 
-  # Start mysqld to config it  
-  mysqld_safe --skip-networking --nowatch
+  # Start mysqld to config it
+  mysqld_safe --skip-networking &
+  
+  # 等待 MySQL 启动
+  for i in $(seq 60 -1 0); do
+    if mysql --socket=/run/mysqld/mysqld.sock -uroot -e 'SELECT 1' &>/dev/null; then
+      break
+    fi
+    sleep 1
+  done || true
 
-  mysql_options='--protocol=socket -uroot'
+  mysql_options='--socket=/run/mysqld/mysqld.sock -uroot'
 
   # Execute mysql statement
   # statement can be passed directly or by HEREDOC
@@ -133,7 +182,7 @@ SQL
 
   file_env 'MYSQL_USER'
   file_env 'MYSQL_PASSWORD'
-  if [ "$MYSQL_USER" -a "$MYSQL_PASSWORD" ]; then
+  if [ "$MYSQL_USER" ] && [ "$MYSQL_PASSWORD" ]; then
     execute "CREATE USER '$MYSQL_USER'@'%' IDENTIFIED BY '$MYSQL_PASSWORD' ;"
 
     if [ "$MYSQL_DATABASE" ]; then
