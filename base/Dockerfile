@@ -36,8 +36,8 @@ RUN set -ex; \
     cp -a /usr/share/zoneinfo/EST /opt/zoneinfo/ && \
     cp -a /usr/share/zoneinfo/UTC /opt/zoneinfo/ && \
     cp -a /usr/share/zoneinfo/Asia/Shanghai /opt/zoneinfo/Asia/ && \
-    # PRC 作为 Asia/Shanghai 的别名（兼容性）
-    ln -sf Asia/Shanghai /opt/zoneinfo/PRC && \
+    # PRC 作为 Asia/Shanghai 的副本（兼容性）
+    cp -a /usr/share/zoneinfo/Asia/Shanghai /opt/zoneinfo/PRC && \
     apk del --no-network .build-deps && \
     rm -rf /var/cache/apk/* /tmp/*
 
@@ -52,7 +52,7 @@ ARG APK_MIRROR
 ENV ALPINE_VERSION=${ALPINE_VERSION:-3.20} \
     BUILD_DATE=${BUILD_DATE:-2026-01-01T00:00:00Z} \
     ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0} \
-    TZ=Asia/Shanghai
+    TZ=PRC
 
 LABEL maintainer="tekintian <tekintian@gmail.com>" \
       name="alpine" \
@@ -80,7 +80,5 @@ RUN set -eux; \
     chmod +x /usr/bin/envsubst && \
     rm -f /etc/localtime && \
     ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
-    # 创建 PRC 别名（兼容性，支持 TZ=PRC）
-    ln -sf Asia/Shanghai /usr/share/zoneinfo/PRC && \
     echo "Asia/Shanghai" > /etc/timezone && \
     rm -rf /var/cache/apk/* /tmp/*
