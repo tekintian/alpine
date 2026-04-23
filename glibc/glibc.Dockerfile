@@ -6,7 +6,7 @@
 ARG ALPINE_VERSION="3.20"
 ARG GLIBC_VERSION="2.40-r0"
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
-ARG ENVSUBST_VERSION="2.1.0"
+ARG ENVSUBST_VERSION="2.2.0"
 
 # ==================== Stage 1: 下载和编译 ====================
 FROM alpine:${ALPINE_VERSION} AS builder

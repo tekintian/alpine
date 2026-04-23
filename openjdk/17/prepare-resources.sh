@@ -8,7 +8,7 @@ set -eu
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RESOURCES_DIR="${SCRIPT_DIR}/resources"
 ALPINE_VERSION="${1:-3.20}"
-ENVSUBST_VERSION="2.1.0"
+ENVSUBST_VERSION="2.2.0"
 
 echo "========================================="
 echo "  Prepare Local Resources for OpenJDK Build"

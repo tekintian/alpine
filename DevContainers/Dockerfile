@@ -24,9 +24,11 @@ FROM alpine:${ALPINE_VERSION}
 ARG ALPINE_VERSION
 ARG NODE_VERSION=20.20.2
 ARG PYTHON_VERSION=3.11.15
+ARG PYTHON_MAIN_VER=3.11
 ARG GO_VERSION=1.22.5
-ARG BUILD_DATE=$(date -u --rfc-3339) || "2026-01-01T00:00:00Z"
+ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG DEV_VERSION="0.0.1"
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 # 语言开关 (y 安装, n 不安装)
 ARG INSTALL_NODE="y"
@@ -44,9 +46,8 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHON_VERSION="${PYTHON_VERSION}" \
-    PYTHON_MAIN_VER="${PYTHON_VERSION%.*}" \
-    # 统一设置 PATH，不存在的路径不会报错
-    PATH="/usr/local/python${PYTHON_VERSION%.*}/bin:/usr/local/go/bin:/usr/local/node/bin:/root/.cargo/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    PYTHON_MAIN_VER="${PYTHON_MAIN_VER}" \
+    PATH="/usr/local/python${PYTHON_MAIN_VER}/bin:/usr/local/go/bin:/usr/local/node/bin:/root/.cargo/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 # ==================== 元数据 ====================
 LABEL name="Alpine Modular DevContainer" \
@@ -66,8 +67,15 @@ LABEL name="Alpine Modular DevContainer" \
 # ==================== 工作目录 ====================
 WORKDIR /workspace
 
+# ==================== 入口脚本 (动态检测已安装的语言) ====================
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+
 # ==================== 1. 最小化基础系统 + 数据库驱动(仅客户端+头文件) ====================
 RUN set -eux; \
+    # 配置 APK 镜像源
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi;  \
     apk update; \
     apk add --no-cache \
         # 编译工具链
@@ -92,6 +100,8 @@ RUN set -eux; \
         mysql-client mariadb-connector-c-dev \
         postgresql-client postgresql-dev \
         sqlite-dev sqlite-libs; \
+    chmod +x /usr/local/bin/entrypoint.sh; \
+    git config --system core.autocrlf input; \
     rm -rf /var/cache/apk/*
 
 # ==================== 2-7. 所有语言环境安装（合并为一个 RUN）====================
@@ -111,17 +121,15 @@ RUN set -eux; \
             --enable-ipv6 \
             --with-system-expat \
             --with-system-ffi \
-            --with-system-zlib \
-            --with-threads \
-            CC=gcc \
-            CFLAGS=\"-Os\" \
-            LDFLAGS=\"-Wl,--as-needed\""; \
+            --enable-optimizations"; \
         if [ "${DISABLE_PYTHON_TESTS}" = "y" ] && ./configure --help | grep -q "disable-test-modules"; then \
             CONFIG_OPTS="$CONFIG_OPTS --disable-test-modules"; \
             echo "   ℹ️  Test modules disabled (saves ~30-50MB)"; \
         else \
             echo "   ℹ️  Test modules enabled or not supported by this version"; \
         fi; \
+        export CFLAGS="-Os"; \
+        export LDFLAGS="-Wl,--as-needed"; \
         ./configure $CONFIG_OPTS; \
         make -j$(nproc); \
         make install; \
@@ -178,18 +186,40 @@ RUN set -eux; \
     if [ "${INSTALL_GO}" = "y" ]; then \
         echo "---> 安装 Go ${GO_VERSION}..."; \
         mkdir -p /usr/local/go; \
-        wget -qO- "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | \
-        tar -xzf - -C /usr/local/go --strip-components=1; \
+        GO_TARBALL="/tmp/go${GO_VERSION}.linux-amd64.tar.gz"; \
+        wget -qO "${GO_TARBALL}" "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" || { \
+            echo "❌ Failed to download Go, trying alternative mirror..."; \
+            wget -qO "${GO_TARBALL}" "https://golang.google.cn/dl/go${GO_VERSION}.linux-amd64.tar.gz"; \
+        }; \
+        if [ -f "${GO_TARBALL}" ] && [ -s "${GO_TARBALL}" ]; then \
+            tar -xzf "${GO_TARBALL}" -C /usr/local/go --strip-components=1; \
+            rm -f "${GO_TARBALL}"; \
+            echo "✅ Go ${GO_VERSION} installed successfully"; \
+        else \
+            echo "❌ Go download failed or file is empty"; \
+            exit 1; \
+        fi; \
     fi; \
     \
     # ---- Node.js ----
     if [ "${INSTALL_NODE}" = "y" ]; then \
         echo "---> 安装 Node.js ${NODE_VERSION}..."; \
         mkdir -p /usr/local/node; \
-        curl -fsSLO --compressed "https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64-musl.tar.xz"; \
-        tar -xJf "node-v${NODE_VERSION}-linux-x64-musl.tar.xz" -C /usr/local/node --strip-components=1; \
-        npm config set registry https://registry.npmmirror.com/; \
-        rm -f "node-v${NODE_VERSION}-linux-x64-musl.tar.xz"; \
+        NODE_TARBALL="/tmp/node-v${NODE_VERSION}-linux-x64-musl.tar.xz"; \
+        curl -fsSLO --compressed "https://unofficial-builds.nodejs.org/download/release/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64-musl.tar.xz" -o "${NODE_TARBALL}" || { \
+            echo "❌ Failed to download Node.js from unofficial-builds, trying nodejs.org..."; \
+            curl -fsSLO "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -o "/tmp/node-v${NODE_VERSION}-linux-x64.tar.xz"; \
+            NODE_TARBALL="/tmp/node-v${NODE_VERSION}-linux-x64.tar.xz"; \
+        }; \
+        if [ -f "${NODE_TARBALL}" ] && [ -s "${NODE_TARBALL}" ]; then \
+            tar -xJf "${NODE_TARBALL}" -C /usr/local/node --strip-components=1; \
+            npm config set registry https://registry.npmmirror.com/; \
+            rm -f "${NODE_TARBALL}"; \
+            echo "✅ Node.js ${NODE_VERSION} installed successfully"; \
+        else \
+            echo "❌ Node.js download failed or file is empty"; \
+            exit 1; \
+        fi; \
     fi; \
     \
     # ---- Rust ----
@@ -216,42 +246,6 @@ RUN set -eux; \
     # ---- 最终统一清理 ----
     cd /; \
     rm -rf /tmp/* /var/cache/apk/* /root/.cache/pip /root/.cargo/registry
-
-# ==================== 入口脚本 (动态检测已安装的语言) ====================
-RUN cat > /usr/local/bin/entrypoint.sh <<'EOF'
-#!/bin/sh
-set -eu
-
-# ---- 动态处理 APK 镜像源 ----
-if [ -n "${APK_MIRROR:-}" ]; then
-    echo "🔧 检测到 APK_MIRROR，正在替换软件源域名为: ${APK_MIRROR}"
-    # 正则：匹配 http:// 或 https:// 后的任意域名，替换成指定的 APK_MIRROR
-    sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories
-fi
-
-echo "========================================="
-echo "  Alpine 模块化开发环境已就绪"
-echo "========================================="
-echo "📁 项目目录: /workspace"
-
-# 动态展示已安装的语言
-[ -x "$(command -v python)" ] && echo "🐍 Python:    $(python --version 2>&1)"
-[ -x "$(command -v python2)" ] && echo "🐍 Python2:    $(python2 --version 2>&1)"
-[ -x "$(command -v node)" ]    && echo "🟢 Node.js:   $(node --version 2>&1)"
-[ -x "$(command -v go)" ]      && echo "🐹 Go:        $(go version 2>&1)"
-[ -x "$(command -v cargo)" ]   && echo "🦀 Rust:      $(cargo --version 2>&1)"
-[ -x "$(command -v dotnet)" ]  && echo "🟣 C#/.NET:   $(dotnet --version 2>&1 | head -n 1)"
-[ -x "$(command -v gcc)" ]     && echo "⚙️  GCC:       $(gcc --version | head -n1)"
-[ -x "$(command -v clang)" ]   && echo "⚙️  Clang:     $(clang --version | head -n1)"
-
-echo "🗄️  DB Drivers: MySQL, PostgreSQL, SQLite (仅客户端及驱动库)"
-echo "💡 辅助工具:   envsubst ($(envsubst --version))"
-echo "========================================="
-exec "$@"
-EOF
-
-RUN chmod +x /usr/local/bin/entrypoint.sh; \
-    git config --system core.autocrlf input
 
 # ==================== 启动命令 ====================
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

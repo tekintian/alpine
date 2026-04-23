@@ -1,6 +1,6 @@
 ARG ALPINE_VERSION="3.20" # Alpine 版本 全局变量,阶段内必须重新声明才能使用
 ARG BUILD_DATE=$(date -u --rfc-3339) || "2026-01-01T00:00:00Z"
-ARG ENVSUBST_VERSION="2.1.0"
+ARG ENVSUBST_VERSION="2.2.0"
 
 # ==================== Builder Stage ====================
 FROM alpine:${ALPINE_VERSION} AS builder
@@ -11,7 +11,7 @@ ARG ENVSUBST_VERSION
 ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
-    ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.1.0}
+    ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0}
 
 RUN set -ex; \
     if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
@@ -50,7 +50,7 @@ ARG APK_MIRROR
 
 ENV ALPINE_VERSION=${ALPINE_VERSION:-3.20} \
     BUILD_DATE=${BUILD_DATE:-2026-01-01T00:00:00Z} \
-    ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.1.0} \
+    ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0} \
     TZ=PRC
 
 LABEL maintainer="tekintian <tekintian@gmail.com>" \

@@ -111,7 +111,7 @@ RUN ln -sf /usr/share/zoneinfo/PRC /etc/localtime
 |------|------------------|----------------|
 | 基础系统 | ✅ | ✅ |
 | 时区支持 | ✅ PRC, GMT, UTC, EST | ✅ PRC, GMT, UTC, EST |
-| envsubst | ✅ v2.1.0 | ✅ v2.1.0 |
+| envsubst | ✅ v2.2.0 | ✅ v2.2.0 |
 | 镜像大小 | ~3-4MB | ~5-6MB |
 | 构建方式 | 多阶段构建 | 多阶段构建 |
 | 兼容性 | ✅ 所有应用 | ✅ 所有应用 |

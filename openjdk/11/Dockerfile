@@ -2,7 +2,7 @@ ARG VERSION="3.20"
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG JDK_NAME="openjdk11-jre-headless"
 ARG JAVA_HOME="/usr/lib/jvm/java-11-openjdk"
-ARG ENVSUBST_VERSION="2.1.0"
+ARG ENVSUBST_VERSION="2.2.0"
 
 FROM alpine:${VERSION}
 

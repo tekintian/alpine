@@ -40,7 +40,7 @@ docker build -f "${WORK_DIR}/Dockerfile.enhanced" \
     -t tekintian/alpine:${VERSION} \
     --build-arg ALPINE_VERSION="${VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
-    --build-arg ENVSUBST_VERSION="2.1.0" \
+    --build-arg ENVSUBST_VERSION="2.2.0" \
     "${WORK_DIR}" || {
     echo "❌ Build failed"
     rm -f "${WORK_DIR}/rootfs.tar.xz"

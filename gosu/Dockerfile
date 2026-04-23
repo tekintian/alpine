@@ -4,7 +4,7 @@
 
 ARG ALPINE_VERSION="3.20"
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
-ARG ENVSUBST_VERSION="2.1.0"
+ARG ENVSUBST_VERSION="2.2.0"
 ARG GOSU_VERSION="1.17"
 
 # ==============================================================================

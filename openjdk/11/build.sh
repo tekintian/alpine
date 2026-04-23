@@ -42,7 +42,7 @@ case "$JDK_TYPE" in
 esac
 
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
-ENVSUBST_VERSION="2.1.0"
+ENVSUBST_VERSION="2.2.0"
 
 echo "========================================="
 echo "  Building OpenJDK ${JDK_VERSION} (${JDK_TYPE})"

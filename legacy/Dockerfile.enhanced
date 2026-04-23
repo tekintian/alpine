@@ -8,7 +8,7 @@
 
 ARG ALPINE_VERSION="3.5"
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
-ARG ENVSUBST_VERSION="2.1.0"
+ARG ENVSUBST_VERSION="2.2.0"
 
 # ==================== Stage 1: 基础系统 ====================
 FROM scratch AS base

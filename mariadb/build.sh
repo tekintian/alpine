@@ -81,6 +81,9 @@ else
         3.17) DB_VERSION="10.6.16" ;;
         3.16) DB_VERSION="10.6.16" ;;
         3.15) DB_VERSION="10.6.14" ;;
+        3.14) DB_VERSION="10.5.19" ;;
+        3.13) DB_VERSION="10.5.17" ;;
+        3.12) DB_VERSION="10.4.25" ;;
         *) DB_VERSION="10.11" ;;
     esac
 fi

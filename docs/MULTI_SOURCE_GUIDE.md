@@ -144,7 +144,7 @@ server {
 
 ```
 /var/www/docker-resources/
-├── envsubst-2.1.0
+├── envsubst-2.2.0
 ├── envsubst              # 备用名称
 └── zoneinfo.zip
 ```
@@ -212,7 +212,7 @@ docker build \
 docker build \
   --build-arg VERSION=3.20 \
   --build-arg APK_MIRROR=mirrors.aliyun.com \
-  --build-arg ENVSUBST_VERSION=2.1.0 \
+  --build-arg ENVSUBST_VERSION=2.2.0 \
   --build-arg USE_LOCAL_RESOURCES=true \
   -t tekintian/alpine-openjdk:17 \
   .

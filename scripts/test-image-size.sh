@@ -59,7 +59,7 @@ FROM alpine:3.20
 RUN apk add --no-cache --virtual .build-deps \
       wget gcc make libc-dev && \
     wget -O /tmp/envsubst.tar.gz \
-      https://github.com/tekintian/envsubst/archive/refs/tags/v2.1.0.tar.gz && \
+      https://github.com/tekintian/envsubst/archive/refs/tags/v2.2.0.tar.gz && \
     tar -xzf /tmp/envsubst.tar.gz -C /tmp && \
     cd /tmp/envsubst-* && make && make install && \
     apk del --purge .build-deps && \
@@ -84,7 +84,7 @@ FROM alpine:3.20 AS builder
 RUN apk add --no-cache --virtual .build-deps \
       wget gcc make libc-dev && \
     wget -O /tmp/envsubst.tar.gz \
-      https://github.com/tekintian/envsubst/archive/refs/tags/v2.1.0.tar.gz && \
+      https://github.com/tekintian/envsubst/archive/refs/tags/v2.2.0.tar.gz && \
     tar -xzf /tmp/envsubst.tar.gz -C /tmp && \
     cd /tmp/envsubst-* && make && make install
 

@@ -33,7 +33,7 @@ mkdir -p openjdk/17/resources
   ```bash
   # 从已构建的容器中复制
   docker run --rm alpine:3.20 sh -c 'apk add --no-cache wget && \
-    wget -O /tmp/envsubst.tar.gz https://github.com/tekintian/envsubst/archive/refs/tags/v2.1.0.tar.gz && \
+    wget -O /tmp/envsubst.tar.gz https://github.com/tekintian/envsubst/archive/refs/tags/v2.2.0.tar.gz && \
     tar -xzf /tmp/envsubst.tar.gz -C /tmp && \
     cd /tmp/envsubst-* && make && make install && \
     cp /usr/local/bin/envsubst /workspace/resources/envsubst'
@@ -92,7 +92,7 @@ docker build -t tekintian/alpine-openjdk:17 \
 **示例镜像源结构**:
 ```
 https://your-mirror.com/
-├── envsubst-2.1.0
+├── envsubst-2.2.0
 ├── envsubst          (备用)
 └── zoneinfo.zip
 ```
@@ -149,7 +149,7 @@ docker build -t tekintian/alpine-openjdk:17 \
 ```bash
 docker build -t tekintian/alpine-openjdk:17 \
   --build-arg VERSION=3.20 \
-  --build-arg ENVSUBST_VERSION=2.1.0 \
+  --build-arg ENVSUBST_VERSION=2.2.0 \
   --build-arg USE_LOCAL_RESOURCES=true \
   .
 ```
@@ -261,7 +261,7 @@ server {
 # update-resources.sh
 
 RESOURCES_DIR="openjdk/17/resources"
-ENVSUBST_VERSION="2.1.0"
+ENVSUBST_VERSION="2.2.0"
 
 mkdir -p "$RESOURCES_DIR"
 

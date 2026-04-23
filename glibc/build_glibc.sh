@@ -70,7 +70,7 @@ docker build -f "${WORK_DIR}/glibc.Dockerfile" \
     --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg GLIBC_VERSION="${GLIBC_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
-    --build-arg ENVSUBST_VERSION="2.1.0" \
+    --build-arg ENVSUBST_VERSION="2.2.0" \
     "${WORK_DIR}"
 
 echo "✅ Build complete: tekintian/alpine-glibc:${ALPINE_VERSION}-glibc-${GLIBC_VERSION}"
