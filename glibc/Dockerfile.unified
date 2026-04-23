@@ -1,0 +1,114 @@
+# Alpine with glibc for Java applications
+# 注意：此镜像仅提供 glibc 支持，不包含 JRE/JDK
+# 请使用 openjdk/ 目录中的镜像来运行 Java 应用
+# @author tekintian
+#
+# 基础镜像：ghcr.io/tekintian/alpine（已包含 envsubst + 时区优化）
+#
+# 构建参数说明：
+# - ENABLE_I18N: 是否启用国际化支持 (true/false)，默认 false
+# - GLIBC_VERSION: glibc 版本，默认 2.34-r0（支持 Java 8），如需最新版本请使用 2.35-r1
+# - ALPINE_VERSION: Alpine 版本，默认 3.20
+#
+# 构建示例：
+#   # 基础版（glibc，Java 8 兼容）
+#   docker build -t alpine-glibc:3.20 .
+#
+#   # 完整版（glibc + i18n，Java 8 兼容）
+#   docker build --build-arg ENABLE_I18N=true -t alpine-glibc:3.20-i18n .
+#
+#   # 最新版本（不支持 Java 8）
+#   docker build --build-arg GLIBC_VERSION=2.35-r1 -t alpine-glibc:3.20-latest .
+
+ARG ALPINE_VERSION="3.20"
+ARG GLIBC_VERSION="2.34-r0"  # 默认使用支持 Java 8 的版本，如需最新版本请使用 2.35-r1
+ARG BUILD_DATE="2026-01-01T00:00:00Z"
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
+ARG ENABLE_I18N="false"       # 是否启用国际化支持
+
+# 使用加速基础镜像（已包含 envsubst + 时区优化）
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}
+
+ARG ALPINE_VERSION
+ARG GLIBC_VERSION
+ARG BUILD_DATE
+ARG APK_MIRROR
+ARG ENABLE_I18N
+
+ENV ALPINE_VERSION=${ALPINE_VERSION} \
+    GLIBC_VERSION=${GLIBC_VERSION} \
+    BUILD_DATE=${BUILD_DATE} \
+    TZ=Asia/Shanghai \
+    LANG=C.UTF-8 \
+    LANGUAGE=C.UTF-8 \
+    LC_ALL=C.UTF-8
+
+LABEL maintainer="tekintian <tekintian@gmail.com>" \
+      name="alpine-glibc" \
+      version="${ALPINE_VERSION}-glibc-${GLIBC_VERSION}" \
+      org.opencontainers.image.authors="tekintian <tekintian@gmail.com>" \
+      org.opencontainers.image.source="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.url="https://ai.tekin.cn/" \
+      org.opencontainers.image.documentation="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.title="alpine-glibc (Alpine ${ALPINE_VERSION} with glibc ${GLIBC_VERSION})" \
+      org.opencontainers.image.description="Alpine ${ALPINE_VERSION} 基础镜像，基于 ghcr.io/tekintian/alpine（已含 envsubst + 时区），集成 glibc ${GLIBC_VERSION}${ENABLE_I18N:+ 和国际化支持}。专为运行 Java 应用程序设计，轻量级、安全、精简的 Docker 基础镜像。支持多架构，适用于各种 Java 应用场景，构建时间 ${BUILD_DATE}。" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${ALPINE_VERSION}-glibc-${GLIBC_VERSION}" \
+      org.opencontainers.image.vendor="tekintian" \
+      org.opencontainers.image.base.name="ghcr.io/tekintian/alpine:${ALPINE_VERSION}" \
+      org.opencontainers.image.keywords="alpine,glibc,java,base-image,PRC,envsubst${ENABLE_I18N:+,i18n},tzdata,轻量级,安全,Docker,多架构"
+
+RUN set -ex; \
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi && \
+    apk update && \
+    apk add --no-cache ca-certificates wget curl; \
+    \
+    # 下载 glibc 相关包
+    cd /tmp/; \
+    echo "Downloading sgerrand.rsa.pub key..."; \
+    wget --timeout=60 --tries=5 -O /etc/apk/keys/sgerrand.rsa.pub https://alpine-pkgs.sgerrand.com/sgerrand.rsa.pub || \
+    curl -f --retry 5 --retry-delay 10 --max-time 120 -o /etc/apk/keys/sgerrand.rsa.pub https://alpine-pkgs.sgerrand.com/sgerrand.rsa.pub; \
+    test -f /etc/apk/keys/sgerrand.rsa.pub || (echo "ERROR: sgerrand.rsa.pub download failed" && exit 1); \
+    \
+    echo "Downloading glibc packages..."; \
+    wget --timeout=60 --tries=5 -O glibc-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-${GLIBC_VERSION}.apk" || \
+    curl -f --retry 5 --retry-delay 10 --max-time 180 -L -o glibc-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-${GLIBC_VERSION}.apk"; \
+    test -f glibc-${GLIBC_VERSION}.apk || (echo "ERROR: glibc-${GLIBC_VERSION}.apk download failed" && exit 1); \
+    \
+    wget --timeout=60 --tries=5 -O glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk" || \
+    curl -f --retry 5 --retry-delay 10 --max-time 180 -L -o glibc-bin-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-bin-${GLIBC_VERSION}.apk"; \
+    test -f glibc-bin-${GLIBC_VERSION}.apk || (echo "ERROR: glibc-bin-${GLIBC_VERSION}.apk download failed" && exit 1); \
+    \
+    if [ "${ENABLE_I18N}" = "true" ]; then \
+        echo "Downloading glibc-i18n package..."; \
+        wget --timeout=60 --tries=5 -O glibc-i18n-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-i18n-${GLIBC_VERSION}.apk" || \
+        curl -f --retry 5 --retry-delay 10 --max-time 180 -L -o glibc-i18n-${GLIBC_VERSION}.apk "https://github.com/sgerrand/alpine-pkg-glibc/releases/download/${GLIBC_VERSION}/glibc-i18n-${GLIBC_VERSION}.apk"; \
+        test -f glibc-i18n-${GLIBC_VERSION}.apk || (echo "ERROR: glibc-i18n-${GLIBC_VERSION}.apk download failed" && exit 1); \
+    fi; \
+    \
+    echo "All downloads completed successfully"; \
+    \
+    # 安装 glibc
+    if [ "${ENABLE_I18N}" = "true" ]; then \
+        echo "Installing glibc with i18n support..."; \
+        apk add --no-cache --allow-untrusted glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk glibc-i18n-${GLIBC_VERSION}.apk; \
+        \
+        # 配置 locale
+        /usr/glibc-compat/bin/localedef -i zh_CN -f UTF-8 zh_CN.UTF-8; \
+        ( /usr/glibc-compat/bin/localedef --force --inputfile POSIX --charmap UTF-8 C.UTF-8 || true ); \
+        echo "export LANG=C.UTF-8" > /etc/profile.d/locale.sh; \
+    else \
+        echo "Installing glibc without i18n support..."; \
+        apk add --no-cache --allow-untrusted glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk; \
+    fi; \
+    \
+    /usr/glibc-compat/sbin/ldconfig /lib /usr/glibc-compat/lib; \
+    \
+    # 清理临时文件
+    rm -rf /tmp/* /var/cache/apk/* && \
+    echo "Build complete: I18N=${ENABLE_I18N}"
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["/bin/sh"]
