@@ -49,7 +49,8 @@ IMAGE_NAME="tekintian/mariadb"
 DB_DISPLAY="MariaDB"
 # APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
 # 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
-APK_MIRROR="mirrors.ustc.edu.cn"
+# APK_MIRROR="mirrors.ustc.edu.cn"
+APK_MIRROR="dl-cdn.alpinelinux.org"
 
 # MariaDB 版本由 Alpine 版本决定，从 versions.json 获取
 if [ -f "$VERSIONS_FILE" ]; then
