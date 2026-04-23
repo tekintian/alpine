@@ -46,8 +46,12 @@ echo "✅ Alpine $ALPINE_VERSION 镜像构建完成！"
 # 判断是否为最新版本
 IS_LATEST=$(is_latest_version "$ALPINE_VERSION")
 
-# 使用通用推送函数
-smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"
+# 使用通用推送函数（即使推送失败也不中断脚本）
+if smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"; then
+    echo "✅ 推送成功"
+else
+    echo "⚠️  推送失败，但镜像已本地构建完成"
+fi
 
 # 清理临时标签
 cleanup_tags "alpine" "${ALPINE_VERSION}"

@@ -183,8 +183,9 @@ get_latest_alpine_version() {
     latest_version=$(curl -s --max-time 5 \
         "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/" \
         2>/dev/null | \
-        grep -oP 'alpine-minirootfs-\K[0-9]+\.[0-9]+\.[0-9]+' | \
+        grep -o 'alpine-minirootfs-[0-9]\+\.[0-9]\+\.[0-9]\+' | \
         head -1 | \
+        sed 's/alpine-minirootfs-//' | \
         cut -d. -f1,2)
     
     # 如果获取失败，使用备用方法
@@ -193,8 +194,9 @@ get_latest_alpine_version() {
         latest_version=$(curl -s --max-time 5 \
             "https://alpinelinux.org/releases/" \
             2>/dev/null | \
-            grep -oP 'Alpine Linux \K[0-9]+\.[0-9]+' | \
-            head -1)
+            grep -o 'Alpine Linux [0-9]\+\.[0-9]\+' | \
+            head -1 | \
+            sed 's/Alpine Linux //')
     fi
     
     # 如果还是失败，使用默认值
