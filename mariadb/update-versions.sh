@@ -1,5 +1,11 @@
 #!/bin/sh
-# 自动获取 Alpine 官方仓库中的 MariaDB/MySQL 版本
+# 自动获取 Alpine 官方仓库中的 MariaDB 版本
+# 
+# 重要说明：
+# - Alpine Linux 中只有 mariadb 包，没有 mysql 包
+# - Alpine 的 "mysql" 是 mariadb 的 dummy package（仅用于迁移兼容）
+# - MariaDB 版本由 Alpine 版本决定，不能单独指定
+#
 # 用法: ./update-versions.sh [alpine_version] [--force]
 # 示例: 
 #   ./update-versions.sh              # 首次生成或检查更新
@@ -44,7 +50,7 @@ else
 fi
 
 echo "========================================="
-echo "  Updating MariaDB/MySQL Versions"
+echo "  Updating MariaDB Versions"
 echo "========================================="
 echo ""
 
@@ -76,24 +82,18 @@ get_package_version() {
 # 函数：确定版本状态
 get_version_status() {
     local alpine_ver="$1"
-    local db_type="$2"
-    local db_ver="$3"
+    local db_ver="$2"
     
     # 最新版本
     if [ "$alpine_ver" = "3.21" ] || [ "$alpine_ver" = "3.20" ]; then
-        if [ "$db_type" = "mariadb" ]; then
-            # MariaDB LTS
-            if echo "$db_ver" | grep -q "^10\.11"; then
-                echo "✅ 推荐"
-            elif echo "$db_ver" | grep -q "^10\.6"; then
-                echo "✅ 稳定"
-            elif echo "$db_ver" | grep -q "^11\."; then
-                echo "🆕 最新"
-            else
-                echo "✅ 稳定"
-            fi
+        # MariaDB LTS
+        if echo "$db_ver" | grep -q "^10\.11"; then
+            echo "✅ 推荐"
+        elif echo "$db_ver" | grep -q "^10\.6"; then
+            echo "✅ 稳定"
+        elif echo "$db_ver" | grep -q "^11\."; then
+            echo "🆕 最新"
         else
-            # MySQL
             echo "✅ 稳定"
         fi
     elif [ "$alpine_ver" = "3.19" ]; then
@@ -107,11 +107,15 @@ get_version_status() {
 GENERATED_DATE=$(date +%Y-%m-%d)
 
 cat > "${TEMP_FILE}" << HEADER
-# MariaDB/MySQL 版本对应表
-# 记录 Alpine 版本与 MariaDB/MySQL 版本的对应关系
+# MariaDB 版本对应表
+# 记录 Alpine 版本与 MariaDB 版本的对应关系
 # 自动生成，请勿手动编辑
 # @author tekintian <tekintian@gmail.com>
 # @generated ${GENERATED_DATE}
+#
+# 重要说明：
+# - Alpine Linux 中只有 mariadb 包，没有 mysql 包
+# - MariaDB 版本由 Alpine 版本决定
 
 ## 格式说明
 Alpine版本 | 数据库类型 | 版本 | 标签示例 | 状态 | 更新时间
@@ -128,10 +132,6 @@ for ALPINE_VER in $ALPINE_VERSIONS; do
     MARIADB_VER=$(get_package_version "$ALPINE_VER" "mariadb")
     echo "   MariaDB: ${MARIADB_VER}"
     
-    # 获取 MySQL 版本
-    MYSQL_VER=$(get_package_version "$ALPINE_VER" "mysql")
-    echo "   MySQL: ${MYSQL_VER}"
-    
     echo "" >> "${TEMP_FILE}"
     echo "### Alpine ${ALPINE_VER}" >> "${TEMP_FILE}"
     echo "" >> "${TEMP_FILE}"
@@ -140,18 +140,10 @@ for ALPINE_VER in $ALPINE_VERSIONS; do
     
     # MariaDB
     if [ "$MARIADB_VER" != "N/A" ]; then
-        STATUS=$(get_version_status "$ALPINE_VER" "mariadb" "$MARIADB_VER")
+        STATUS=$(get_version_status "$ALPINE_VER" "$MARIADB_VER")
         TAG="tekintian/mariadb:${MARIADB_VER}-alpine${ALPINE_VER}"
         UPDATE_DATE=$(date +%Y-%m-%d)
         echo "| MariaDB | ${MARIADB_VER} | \`${TAG}\` | ${STATUS} | ${UPDATE_DATE} |" >> "${TEMP_FILE}"
-    fi
-    
-    # MySQL
-    if [ "$MYSQL_VER" != "N/A" ]; then
-        STATUS=$(get_version_status "$ALPINE_VER" "mysql" "$MYSQL_VER")
-        TAG="tekintian/mysql:${MYSQL_VER}-alpine${ALPINE_VER}"
-        UPDATE_DATE=$(date +%Y-%m-%d)
-        echo "| MySQL | ${MYSQL_VER} | \`${TAG}\` | ${STATUS} | ${UPDATE_DATE} |" >> "${TEMP_FILE}"
     fi
     
     echo "" >> "${TEMP_FILE}"
@@ -167,31 +159,27 @@ cat >> "${TEMP_FILE}" << 'FOOTER'
 ### 完整标签
 ```
 tekintian/mariadb:<mariadb_version>-alpine<alpine_version>
-tekintian/mysql:<mysql_version>-alpine<alpine_version>
 ```
 
 **示例**:
 ```bash
-tekintian/mariadb:10.11-alpine3.20
-tekintian/mysql:8.0-alpine3.20
+tekintian/mariadb:10.11.16-alpine3.20
+tekintian/mariadb:11.4.10-alpine3.21
 ```
 
 ### 简写标签（最新 Alpine）
 ```
 tekintian/mariadb:<mariadb_version>
-tekintian/mysql:<mysql_version>
 ```
 
 **示例**:
 ```bash
-tekintian/mariadb:10.11    # 等同于 10.11-alpine3.20
-tekintian/mysql:8.0        # 等同于 8.0-alpine3.20
+tekintian/mariadb:10.11.16    # 等同于 10.11.16-alpine3.20
 ```
 
 ### latest 标签
 ```
 tekintian/mariadb:latest   # 指向最新 LTS 版本
-tekintian/mysql:latest     # 指向最新稳定版本
 ```
 
 ---
@@ -201,7 +189,6 @@ tekintian/mysql:latest     # 指向最新稳定版本
 ### 生产环境
 - ✅ **推荐**: MariaDB 10.11 (LTS)
 - ✅ **可选**: MariaDB 10.6 (LTS)
-- ⚠️ **谨慎**: MySQL 8.0 (注意认证插件变更)
 
 ### 开发环境
 - ✅ **推荐**: MariaDB 11.x (最新特性)
@@ -216,12 +203,10 @@ tekintian/mysql:latest     # 指向最新稳定版本
 ## 构建命令示例
 
 ```bash
-# 构建 MariaDB
-./build.sh 3.20 10.11
-./build.sh 3.19 10.6
-
-# 构建 MySQL
-./build.sh 3.20 8.0 mysql
+# 构建 MariaDB（版本由 Alpine 决定）
+./build.sh 3.20
+./build.sh 3.21
+./build.sh 3.19
 ```
 
 ---
@@ -231,13 +216,13 @@ tekintian/mysql:latest     # 指向最新稳定版本
 ### ${GENERATED_DATE}
 - ✅ 自动更新版本对应表
 - ✅ 从 Alpine 官方仓库获取最新版本
+- ✅ 移除 MySQL 相关逻辑（Alpine 中只有 mariadb 包）
 
 ---
 
 ## 参考资源
 
 - [MariaDB 版本生命周期](https://mariadb.com/kb/en/release-policy/)
-- [MySQL 版本生命周期](https://www.mysql.com/support/supportedplatforms/database.html)
 - [Alpine Linux 版本](https://alpinelinux.org/releases/)
 - [Alpine Packages](https://pkgs.alpinelinux.org/packages)
 FOOTER
@@ -255,9 +240,10 @@ trap "rm -f ${TEMP_FILE} ${JSON_TEMP}" EXIT
 # 开始生成 JSON
 cat > "${JSON_TEMP}" << JSONHEADER
 {
-  "description": "Alpine 与 MariaDB/MySQL 版本对应关系",
+  "description": "Alpine 与 MariaDB 版本对应关系",
   "author": "tekintian <tekintian@gmail.com>",
   "generated": "${GENERATED_DATE}",
+  "note": "Alpine Linux 中只有 mariadb 包，没有 mysql 包",
   "versions": [
 JSONHEADER
 
@@ -266,15 +252,14 @@ FIRST=true
 for ALPINE_VER in $ALPINE_VERSIONS; do
     # 获取版本信息（从临时文件中提取）
     MARIADB_VER=$(grep "Alpine ${ALPINE_VER}" -A 5 "${TEMP_FILE}" | grep "MariaDB" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-    MYSQL_VER=$(grep "Alpine ${ALPINE_VER}" -A 5 "${TEMP_FILE}" | grep "MySQL" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
     
-    if [ -n "$MARIADB_VER" ] || [ -n "$MYSQL_VER" ]; then
+    if [ -n "$MARIADB_VER" ]; then
         # 确定状态
         STATUS="stable"
         if echo "$ALPINE_VER" | grep -qE "^(3.20|3.21)$"; then
             if [ "$MARIADB_VER" = "10.11.16" ] || [ "$MARIADB_VER" = "11.4.10" ]; then
                 STATUS="recommended"
-            elif [ "$MARIADB_VER" = "11.4.10" ]; then
+            elif echo "$MARIADB_VER" | grep -q "^11\."; then
                 STATUS="latest"
             fi
         elif echo "$ALPINE_VER" | grep -qE "^(3.18|3.22|3.23)$"; then
@@ -291,12 +276,10 @@ for ALPINE_VER in $ALPINE_VERSIONS; do
         # 写入 JSON 条目
         printf '    {\n' >> "${JSON_TEMP}"
         printf '      "alpine": "%s",\n' "${ALPINE_VER}" >> "${JSON_TEMP}"
-        printf '      "mariadb": "%s",\n' "${MARIADB_VER:-N/A}" >> "${JSON_TEMP}"
-        printf '      "mysql": "%s",\n' "${MYSQL_VER:-N/A}" >> "${JSON_TEMP}"
+        printf '      "mariadb": "%s",\n' "${MARIADB_VER}" >> "${JSON_TEMP}"
         printf '      "status": "%s",\n' "${STATUS}" >> "${JSON_TEMP}"
         printf '      "tags": {\n' >> "${JSON_TEMP}"
-        printf '        "mariadb": "tekintian/mariadb:%s-alpine%s",\n' "${MARIADB_VER:-N/A}" "${ALPINE_VER}" >> "${JSON_TEMP}"
-        printf '        "mysql": "tekintian/mysql:%s-alpine%s"\n' "${MYSQL_VER:-N/A}" "${ALPINE_VER}" >> "${JSON_TEMP}"
+        printf '        "mariadb": "tekintian/mariadb:%s-alpine%s"\n' "${MARIADB_VER}" "${ALPINE_VER}" >> "${JSON_TEMP}"
         printf '      }\n' >> "${JSON_TEMP}"
         printf '    }' >> "${JSON_TEMP}"
     fi
@@ -307,14 +290,12 @@ echo "" >> "${JSON_TEMP}"
 # 添加默认配置
 RECOMMENDED_ALPINE="3.20"
 RECOMMENDED_MARIADB=$(grep "Alpine ${RECOMMENDED_ALPINE}" -A 5 "${TEMP_FILE}" | grep "MariaDB" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
-RECOMMENDED_MYSQL=$(grep "Alpine ${RECOMMENDED_ALPINE}" -A 5 "${TEMP_FILE}" | grep "MySQL" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
 
 cat >> "${JSON_TEMP}" << JSONFOOTER
   ],
   "defaults": {
     "alpine": "${RECOMMENDED_ALPINE}",
     "mariadb": "${RECOMMENDED_MARIADB:-N/A}",
-    "mysql": "${RECOMMENDED_MYSQL:-N/A}",
     "recommended_tag": "tekintian/mariadb:${RECOMMENDED_MARIADB:-N/A}-alpine${RECOMMENDED_ALPINE}"
   }
 }

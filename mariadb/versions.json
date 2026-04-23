@@ -1,103 +1,85 @@
 {
-  "description": "Alpine 与 MariaDB/MySQL 版本对应关系",
+  "description": "Alpine 与 MariaDB 版本对应关系",
   "author": "tekintian <tekintian@gmail.com>",
-  "generated": "2026-04-22",
+  "generated": "2026-04-23",
+  "note": "Alpine Linux 中只有 mariadb 包，没有 mysql 包",
   "versions": [
     {
       "alpine": "3.15",
       "mariadb": "10.6.14",
-      "mysql": "10.6.14",
       "status": "stable",
       "tags": {
-        "mariadb": "tekintian/mariadb:10.6.14-alpine3.15",
-        "mysql": "tekintian/mysql:10.6.14-alpine3.15"
+        "mariadb": "tekintian/mariadb:10.6.14-alpine3.15"
       }
     },
     {
       "alpine": "3.16",
       "mariadb": "10.6.16",
-      "mysql": "10.6.16",
       "status": "stable",
       "tags": {
-        "mariadb": "tekintian/mariadb:10.6.16-alpine3.16",
-        "mysql": "tekintian/mysql:10.6.16-alpine3.16"
+        "mariadb": "tekintian/mariadb:10.6.16-alpine3.16"
       }
     },
     {
       "alpine": "3.17",
       "mariadb": "10.6.16",
-      "mysql": "10.6.16",
       "status": "stable",
       "tags": {
-        "mariadb": "tekintian/mariadb:10.6.16-alpine3.17",
-        "mysql": "tekintian/mysql:10.6.16-alpine3.17"
+        "mariadb": "tekintian/mariadb:10.6.16-alpine3.17"
       }
     },
     {
       "alpine": "3.18",
       "mariadb": "10.11.11",
-      "mysql": "10.11.11",
       "status": "maintenance",
       "tags": {
-        "mariadb": "tekintian/mariadb:10.11.11-alpine3.18",
-        "mysql": "tekintian/mysql:10.11.11-alpine3.18"
+        "mariadb": "tekintian/mariadb:10.11.11-alpine3.18"
       }
     },
     {
       "alpine": "3.19",
       "mariadb": "10.11.14",
-      "mysql": "10.11.14",
       "status": "stable",
       "tags": {
-        "mariadb": "tekintian/mariadb:10.11.14-alpine3.19",
-        "mysql": "tekintian/mysql:10.11.14-alpine3.19"
+        "mariadb": "tekintian/mariadb:10.11.14-alpine3.19"
       }
     },
     {
       "alpine": "3.20",
       "mariadb": "10.11.16",
-      "mysql": "10.11.16",
       "status": "recommended",
       "tags": {
-        "mariadb": "tekintian/mariadb:10.11.16-alpine3.20",
-        "mysql": "tekintian/mysql:10.11.16-alpine3.20"
+        "mariadb": "tekintian/mariadb:10.11.16-alpine3.20"
       }
     },
     {
       "alpine": "3.21",
       "mariadb": "11.4.10",
-      "mysql": "11.4.10",
       "status": "recommended",
       "tags": {
-        "mariadb": "tekintian/mariadb:11.4.10-alpine3.21",
-        "mysql": "tekintian/mysql:11.4.10-alpine3.21"
+        "mariadb": "tekintian/mariadb:11.4.10-alpine3.21"
       }
     },
     {
       "alpine": "3.22",
       "mariadb": "11.4.10",
-      "mysql": "11.4.10",
       "status": "maintenance",
       "tags": {
-        "mariadb": "tekintian/mariadb:11.4.10-alpine3.22",
-        "mysql": "tekintian/mysql:11.4.10-alpine3.22"
+        "mariadb": "tekintian/mariadb:11.4.10-alpine3.22"
       }
     },
     {
       "alpine": "3.23",
       "mariadb": "11.4.10",
-      "mysql": "11.4.10",
       "status": "maintenance",
       "tags": {
-        "mariadb": "tekintian/mariadb:11.4.10-alpine3.23",
-        "mysql": "tekintian/mysql:11.4.10-alpine3.23"
+        "mariadb": "tekintian/mariadb:11.4.10-alpine3.23"
       }
     }
   ],
   "defaults": {
     "alpine": "3.20",
     "mariadb": "10.11.16",
-    "mysql": "10.11.16",
     "recommended_tag": "tekintian/mariadb:10.11.16-alpine3.20"
   }
 }

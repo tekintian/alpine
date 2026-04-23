@@ -49,7 +49,7 @@ docker run -d \
 ### MySQL 8 特别说明
 
 **入口脚本选择**:
-- **MariaDB**: 使用 `mysql_entrypoint.sh`（默认）
+- **MariaDB**: 使用 `docker-entrypoint.sh`（默认）
 - **MySQL 8**: 使用 `mysql8_entrypoint.sh`
 
 **主要区别**:

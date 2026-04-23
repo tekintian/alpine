@@ -1,6 +1,10 @@
 #!/bin/sh
 # 一键构建所有 MariaDB 版本
-# 注意：MariaDB/MySQL 版本由 Alpine 版本决定，不能单独指定
+# 
+# 重要说明：
+# - Alpine Linux 中只有 mariadb 包，没有 mysql 包
+# - MariaDB 版本由 Alpine 版本决定，不能单独指定
+#
 # 用法: ./all.sh [options]
 # 选项:
 #   --skip-errors     遇到错误时继续构建其他版本
@@ -53,7 +57,7 @@ if [ ! -f "$BUILD_SCRIPT" ]; then
 fi
 
 echo "========================================="
-echo "  Alpine MariaDB/MySQL 批量构建工具"
+echo "  Alpine MariaDB 批量构建工具"
 echo "========================================="
 echo ""
 
@@ -102,10 +106,10 @@ for ALPINE_VER in $ALPINE_VERSIONS; do
     # 构建 MariaDB（版本由 Alpine 决定）
     TOTAL=$((TOTAL + 1))
     if [ "$DRY_RUN" = true ]; then
-        echo "  [DRY RUN] MariaDB (Alpine ${ALPINE_VER} default) on Alpine ${ALPINE_VER}"
+        echo "  [DRY RUN] MariaDB on Alpine ${ALPINE_VER}"
     else
         echo "${BLUE}[${TOTAL}] Building MariaDB on Alpine ${ALPINE_VER}...${NC}"
-        if "$BUILD_SCRIPT" "$ALPINE_VER" "" "mariadb"; then
+        if "$BUILD_SCRIPT" "$ALPINE_VER"; then
             echo "${GREEN}✅ Success${NC}"
             SUCCESS=$((SUCCESS + 1))
         else

@@ -5,22 +5,19 @@
 ARG ALPINE_VERSION="3.20"
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG DB_VERSION="10.11"
-ARG DB_TYPE="mariadb"
-ARG ENTRYPOINT_SCRIPT="mysql_entrypoint.sh"
 
 FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}
 
 ARG ALPINE_VERSION
 ARG BUILD_DATE
 ARG DB_VERSION
-ARG DB_TYPE
 ARG DB_DISPLAY
-ARG ENTRYPOINT_SCRIPT
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
     BUILD_DATE=${BUILD_DATE} \
     DB_VERSION=${DB_VERSION} \
-    DB_TYPE=${DB_TYPE} \
+    DB_TYPE="mariadb" \
     DB_DISPLAY=${DB_DISPLAY} \
     TZ=PRC \
     LANG=C.UTF-8 \
@@ -48,7 +45,10 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.base.name="alpine:${ALPINE_VERSION}" \
       org.opencontainers.image.keywords="alpine,${DB_TYPE},database,sql,relational,轻量级,高性能,Docker,多架构"
 
-RUN set -eux; \
+RUN set -ex; \
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi; \
 	# 安装 MariaDB 及客户端
 	apk add --no-cache \
 	    mariadb \
@@ -84,7 +84,7 @@ VOLUME /var/lib/mysql
 
 # 复制配置文件模板和启动脚本
 COPY my.cnf.template /etc/mysql/my.cnf.template
-COPY ${ENTRYPOINT_SCRIPT} /usr/local/bin/docker-entrypoint.sh
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # 暴露端口
