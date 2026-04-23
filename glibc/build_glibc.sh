@@ -34,23 +34,25 @@ log "Starting glibc build process"
 
 # 接收版本参数
 ALPINE_VERSION="${1:-3.20}"
-GLIBC_VERSION="${2:-2.40-r0}"
+GLIBC_VERSION="${2:-2.35-r0}"
 
 log "Building Alpine ${ALPINE_VERSION} with glibc ${GLIBC_VERSION}"
 
 # 版本兼容性检查
 check_compatibility() {
     local alpine_minor=$(echo $ALPINE_VERSION | cut -d. -f2)
-    local glibc_minor=$(echo $GLIBC_VERSION | cut -d. -f2)
+    # 提取 glibc 主版本号(去掉 -r0 后缀)
+    local glibc_version_base=$(echo $GLIBC_VERSION | sed 's/-r[0-9]*$//')
+    local glibc_minor=$(echo $glibc_version_base | cut -d. -f2)
     
     # glibc 2.35+ 不支持 Java 8
-    if [ "$glibc_minor" -ge 35 ]; then
+    if [ "$glibc_minor" -ge 35 ] 2>/dev/null; then
         log "WARNING: glibc ${GLIBC_VERSION} does not support Java 8"
         log "For Java 8 compatibility, use glibc 2.34 or earlier"
     fi
     
     # Alpine 版本检查
-    if [ "$alpine_minor" -gt 20 ]; then
+    if [ "$alpine_minor" -gt 20 ] 2>/dev/null; then
         log "WARNING: glibc support for Alpine ${ALPINE_VERSION} may be limited"
         log "Recommended Alpine versions: 3.6 - 3.20"
     fi
