@@ -93,7 +93,7 @@ RUN set -ex; \
     # 安装 glibc
     if [ "${ENABLE_I18N}" = "true" ]; then \
         echo "Installing glibc with i18n support..."; \
-        apk add --no-cache --allow-untrusted glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk glibc-i18n-${GLIBC_VERSION}.apk; \
+        apk add --no-cache --allow-untrusted --force-overwrite glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk glibc-i18n-${GLIBC_VERSION}.apk; \
         \
         # 配置 locale
         /usr/glibc-compat/bin/localedef -i zh_CN -f UTF-8 zh_CN.UTF-8; \
@@ -101,7 +101,7 @@ RUN set -ex; \
         echo "export LANG=C.UTF-8" > /etc/profile.d/locale.sh; \
     else \
         echo "Installing glibc without i18n support..."; \
-        apk add --no-cache --allow-untrusted glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk; \
+        apk add --no-cache --allow-untrusted --force-overwrite glibc-${GLIBC_VERSION}.apk glibc-bin-${GLIBC_VERSION}.apk; \
     fi; \
     \
     /usr/glibc-compat/sbin/ldconfig /lib /usr/glibc-compat/lib; \
