@@ -39,10 +39,15 @@ echo "✅ Build complete: tekintian/alpine:${ALPINE_VERSION}-chromium"
 # 测试
 echo ""
 echo "🧪 Testing Chromium..."
-if docker run --rm --entrypoint sh tekintian/alpine:${ALPINE_VERSION}-chromium -c 'which chromium-browser' 2>/dev/null; then
+TEST_OUTPUT=$(docker run --rm --entrypoint sh tekintian/alpine:${ALPINE_VERSION}-chromium -c 'which chromium-browser' 2>&1)
+TEST_EXIT_CODE=$?
+
+if [ $TEST_EXIT_CODE -eq 0 ] && echo "$TEST_OUTPUT" | grep -q "chromium-browser"; then
     echo "✅ Chromium is available!"
 else
     echo "❌ Chromium test failed"
+    echo "   Exit code: $TEST_EXIT_CODE"
+    echo "   Output: $TEST_OUTPUT"
     exit 1
 fi
 
