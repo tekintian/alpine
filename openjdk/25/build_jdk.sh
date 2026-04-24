@@ -24,14 +24,14 @@ APK_MIRROR="dl-cdn.alpinelinux.org"
 
 echo "========================================="
 echo "  Building OpenJDK 25 JDK"
-echo "  Alpine: ${VERSION}"
+echo "  Alpine: ${ALPINE_VERSION}"
 echo "  Package: ${JDK_NAME}"
 echo "========================================="
 
 # 构建镜像
 docker build -f "${WORK_DIR}/jdk.Dockerfile" \
-    -t tekintian/alpine-openjdk:${VERSION}-${JDK_NAME} \
-    --build-arg VERSION="${VERSION}" \
+    -t tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} \
+    --build-arg VERSION="${ALPINE_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \
@@ -39,21 +39,21 @@ docker build -f "${WORK_DIR}/jdk.Dockerfile" \
     "${WORK_DIR}"
 
 echo ""
-echo "✅ Build complete: tekintian/alpine-openjdk:${VERSION}-${JDK_NAME}"
+echo "✅ Build complete: tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME}"
 
 # 测试并获取 Java 版本号
 echo ""
 echo "🧪 Testing..."
-if docker run --rm tekintian/alpine-openjdk:${VERSION}-${JDK_NAME} java -version 2>&1 | grep -q "version"; then
+if docker run --rm tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} java -version 2>&1 | grep -q "version"; then
     echo "✅ Java is working!"
     
     # 获取 Java 版本号
-    JAVA_VER=$(docker run --rm tekintian/alpine-openjdk:${VERSION}-${JDK_NAME} java -version 2>&1 | grep "version" | cut -d'"' -f2)
+    JAVA_VER=$(docker run --rm tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} java -version 2>&1 | grep "version" | cut -d'"' -f2)
     echo "   Version: ${JAVA_VER}"
     
     # 创建带真实 Java 版本号的标签
-    FULL_TAG="${VERSION}-${JDK_NAME}-${JAVA_VER}"
-    docker tag tekintian/alpine-openjdk:${VERSION}-${JDK_NAME} tekintian/alpine-openjdk:${FULL_TAG}
+    FULL_TAG="${ALPINE_VERSION}-${JDK_NAME}-${JAVA_VER}"
+    docker tag tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} tekintian/alpine-openjdk:${FULL_TAG}
     echo "   Tagged: ${FULL_TAG}"
 else
     echo "❌ Java test failed"

@@ -94,7 +94,7 @@ Edge 版本        → 推送 edge + latest
 **实现**:
 ```bash
 IS_LATEST=$(is_latest_version "$VERSION")
-smart_push "alpine" "${VERSION}" "${IS_LATEST}"
+smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"
 ```
 
 ---
@@ -122,7 +122,7 @@ cd base
 ```bash
 # 128 行
 # 硬编码的推送逻辑
-docker push tekintian/alpine:${VERSION}
+docker push tekintian/alpine:${ALPINE_VERSION}
 docker tag ... && docker push ...
 # 重复 3 次（Docker Hub, GHCR, 阿里云）
 # 每个项目都要复制这段代码
@@ -134,11 +134,11 @@ docker tag ... && docker push ...
 # 60 行（减少 53%）
 . "${SCRIPTS_DIR}/push-lib.sh"
 
-docker build -t alpine:${VERSION} .
+docker build -t alpine:${ALPINE_VERSION} .
 
 IS_LATEST=$(is_latest_version "$VERSION")
-smart_push "alpine" "${VERSION}" "${IS_LATEST}"
-cleanup_tags "alpine" "${VERSION}"
+smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"
+cleanup_tags "alpine" "${ALPINE_VERSION}"
 ```
 
 **改进**:

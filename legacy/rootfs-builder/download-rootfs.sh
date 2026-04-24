@@ -24,32 +24,32 @@ download_rootfs() {
     FULL_VERSION=$(get_full_version $VERSION)
     
     if [ -z "$FULL_VERSION" ]; then
-        echo "⚠️  Unknown version: ${VERSION}"
+        echo "⚠️  Unknown version: ${ALPINE_VERSION}"
         return 1
     fi
     
-    DIR="$(dirname "$0")/../${VERSION}"
+    DIR="$(dirname "$0")/../${ALPINE_VERSION}"
     mkdir -p "$DIR"
     
     OUTPUT="${DIR}/rootfs.tar.xz"
     
     if [ -f "$OUTPUT" ]; then
-        echo "✅ ${VERSION}: Already exists"
+        echo "✅ ${ALPINE_VERSION}: Already exists"
         return 0
     fi
     
-    URL="${BASE_URL}/v${VERSION}/releases/x86_64/alpine-minirootfs-${FULL_VERSION}-x86_64.tar.gz"
+    URL="${BASE_URL}/v${ALPINE_VERSION}/releases/x86_64/alpine-minirootfs-${FULL_VERSION}-x86_64.tar.gz"
     
-    echo "📥 Downloading ${VERSION}..."
-    if wget -q -O "/tmp/alpine-${VERSION}.tar.gz" "$URL"; then
-        gzip -d "/tmp/alpine-${VERSION}.tar.gz"
-        xz -c "/tmp/alpine-${VERSION}.tar" > "$OUTPUT"
-        rm "/tmp/alpine-${VERSION}.tar"
+    echo "📥 Downloading ${ALPINE_VERSION}..."
+    if wget -q -O "/tmp/alpine-${ALPINE_VERSION}.tar.gz" "$URL"; then
+        gzip -d "/tmp/alpine-${ALPINE_VERSION}.tar.gz"
+        xz -c "/tmp/alpine-${ALPINE_VERSION}.tar" > "$OUTPUT"
+        rm "/tmp/alpine-${ALPINE_VERSION}.tar"
         
         SIZE=$(du -h "$OUTPUT" | cut -f1)
-        echo "✅ ${VERSION}: Downloaded (${SIZE})"
+        echo "✅ ${ALPINE_VERSION}: Downloaded (${SIZE})"
     else
-        echo "❌ ${VERSION}: Download failed"
+        echo "❌ ${ALPINE_VERSION}: Download failed"
         return 1
     fi
 }

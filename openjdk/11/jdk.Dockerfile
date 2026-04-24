@@ -1,5 +1,5 @@
-ARG VERSION=3.23
-FROM ghcr.io/tekintian/alpine:${VERSION}-tse AS alpine
+ARG ALPINE_VERSION=3.23
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse AS alpine
 
 ARG VERSION
 ARG BUILD_DATE="2026-04-18T19:54:36"
@@ -9,17 +9,17 @@ ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 LABEL maintainer="tekintian <tekintian@gmail.com>" \
       name="alpine-openjdk" \
-      version="${VERSION}-${JDK_NAME}" \
+      version="${ALPINE_VERSION}-${JDK_NAME}" \
       org.opencontainers.image.authors="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.source="https://github.com/tekintian/alpine" \
       org.opencontainers.image.url="https://ai.tekin.cn/" \
       org.opencontainers.image.documentation="https://github.com/tekintian/alpine" \
-      org.opencontainers.image.title="alpine-openjdk (Alpine ${VERSION} with OpenJDK ${JDK_NAME})" \
-      org.opencontainers.image.description="Alpine ${VERSION} 基础镜像，集成 ${JDK_NAME}、PRC 时区和 envsubst 工具。专为运行 Java 11 应用程序设计，轻量级、安全、精简的 Docker 基础镜像。支持多架构，适用于各种 Java 11 应用场景，构建时间 ${BUILD_DATE}。" \
+      org.opencontainers.image.title="alpine-openjdk (Alpine ${ALPINE_VERSION} with OpenJDK ${JDK_NAME})" \
+      org.opencontainers.image.description="Alpine ${ALPINE_VERSION} 基础镜像，集成 ${JDK_NAME}、PRC 时区和 envsubst 工具。专为运行 Java 11 应用程序设计，轻量级、安全、精简的 Docker 基础镜像。支持多架构，适用于各种 Java 11 应用场景，构建时间 ${BUILD_DATE}。" \
       org.opencontainers.image.licenses="MIT" \
-      org.opencontainers.image.version="${VERSION}-${JDK_NAME}" \
+      org.opencontainers.image.version="${ALPINE_VERSION}-${JDK_NAME}" \
       org.opencontainers.image.vendor="tekintian" \
-      org.opencontainers.image.base.name="alpine:${VERSION}" \
+      org.opencontainers.image.base.name="alpine:${ALPINE_VERSION}" \
       org.opencontainers.image.keywords="alpine,openjdk,java,jre,jdk11,java11,base-image,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
 
 # ENV SET
@@ -38,7 +38,7 @@ RUN set -eux; \
 	cd /tmp/ ;\
 	\
 	# alpine 3.3中没有tini
-	if [ "${VERSION}" = "3.3" ]; then \
+	if [ "${ALPINE_VERSION}" = "3.3" ]; then \
 	  apk add --no-cache ${JDK_NAME} bash ;\
 	else \
 	  apk add --no-cache ${JDK_NAME} bash ;\

@@ -68,7 +68,7 @@ if [ "$BUILD_ENV" = "github" ]; then
     echo "========================================="
     
     # Docker Hub
-    docker push tekintian/alpine:${VERSION}
+    docker push tekintian/alpine:${ALPINE_VERSION}
     docker tag ... && docker push ...  # latest
     
     # GHCR

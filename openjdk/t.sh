@@ -9,8 +9,8 @@ JDK_NAME="aaa"
 
 # set -eux
 
-if [ "${VERSION}" = "3.3" ]; then
-  echo "\${VERSION} = 3.3"
+if [ "${ALPINE_VERSION}" = "3.3" ]; then
+  echo "\${ALPINE_VERSION} = 3.3"
 else
   echo "NO"
 fi
