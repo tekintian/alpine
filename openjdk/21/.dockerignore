@@ -1,0 +1,18 @@
+# Git
+.git
+.gitignore
+
+# Docker
+Dockerfile.*
+*.md
+*.sh
+!build.sh
+
+# Documentation
+docs/
+*.png
+*.jpg
+
+# Build artifacts
+*.log
+tmp/

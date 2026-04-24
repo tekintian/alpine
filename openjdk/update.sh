@@ -1,39 +1,58 @@
 #!/bin/sh
-# @Author: Tekin Tian
-# @Date:   2022-11-29 10:15:43
-# @Last Modified by:   Tekin Tian
-# @Last Modified time: 2023-03-19 08:17:35
-# 
-# Alpine 内置Openjdk软件包 构建脚本
-# 
-# jdk8 的基础版本jre名称是 openjdk8-jre-base
-# jdk11以上是 openjdkx-jre-headless
-# 
-# 
-# APK mirror
-# mirrors.tuna.tsinghua.edu.cn
-# mirrors.ustc.edu.cn
-# mirrors.aliyun.com
-# 
-APK_MIRROR="mirrors.aliyun.com"
+# OpenJDK 快速更新脚本
+# 构建指定 Alpine 版本的所有 OpenJDK 变体
+#
+# 用法: ./update.sh [alpine_version]
+# 示例: ./update.sh 3.20
 
+set -eu
 
-cd 8/
-./build.sh 3.17 "-jre"
-./build.sh 3.17 "-jre-base"
-./build_jdk.sh 3.17
+WORK_DIR=$(cd "$(dirname "$0")"; pwd)
 
-cd 11/
-# 第一个参数为alpine的版本号 第二个为 openjdk11后面的包名后缀 如 openjdk11-jre-headless
-./build.sh 3.17 "-jre"
-./build.sh 3.17 "-jre-headless"
-./build_jdk.sh 3.17
+# 接收版本参数
+ALPINE_VERSION="${1:-3.20}"
 
-cd 17/
-# 第一个参数为alpine的版本号 第二个为 openjdk17后面的包名后缀 如 openjdk17-jre
-./build.sh 3.17 "-jre"
-./build.sh 3.17 "-jre-headless"
-./build_jdk.sh 3.17
+echo "========================================="
+echo "  OpenJDK Update Script"
+echo "  Alpine Version: ${ALPINE_VERSION}"
+echo "========================================="
 
+# OpenJDK 8
+echo ""
+echo "📦 Building OpenJDK 8..."
+cd "${WORK_DIR}/8"
+./build.sh "${ALPINE_VERSION}" "-jre"
+./build.sh "${ALPINE_VERSION}" "-jdk"
 
-# docker run --rm -it -v $(pwd)/app:/opt/app -w /opt/app  tekintian/alpine-openjdk:1.8.0_345-jre-base_3.17
+# OpenJDK 11
+echo ""
+echo "📦 Building OpenJDK 11..."
+cd "${WORK_DIR}/11"
+./build.sh "${ALPINE_VERSION}" "-jre"
+./build.sh "${ALPINE_VERSION}" "-jdk"
+
+# OpenJDK 17
+echo ""
+echo "📦 Building OpenJDK 17..."
+cd "${WORK_DIR}/17"
+./build.sh "${ALPINE_VERSION}" "-jre"
+./build.sh "${ALPINE_VERSION}" "-jdk"
+
+# OpenJDK 21
+echo ""
+echo "📦 Building OpenJDK 21..."
+cd "${WORK_DIR}/21"
+./build.sh "${ALPINE_VERSION}" "-jre"
+./build.sh "${ALPINE_VERSION}" "-jdk"
+
+# OpenJDK 25
+echo ""
+echo "📦 Building OpenJDK 25..."
+cd "${WORK_DIR}/25"
+./build.sh "${ALPINE_VERSION}" "-jre"
+./build.sh "${ALPINE_VERSION}" "-jdk"
+
+echo ""
+echo "========================================="
+echo "  ✅ All OpenJDK builds complete!"
+echo "========================================="

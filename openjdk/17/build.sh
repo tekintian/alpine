@@ -69,7 +69,7 @@ docker build -f "${WORK_DIR}/Dockerfile" \
 echo ""
 echo "✅ Build complete: tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME}"
 
-# 测试
+# 测试并获取 Java 版本号
 echo ""
 echo "🧪 Testing..."
 if docker run --rm tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} java -version 2>&1 | grep -q "version"; then
@@ -78,6 +78,11 @@ if docker run --rm tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} java -
     # 获取 Java 版本号
     JAVA_VER=$(docker run --rm tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} java -version 2>&1 | grep "version" | cut -d'"' -f2)
     echo "   Version: ${JAVA_VER}"
+    
+    # 创建带真实 Java 版本号的标签
+    FULL_TAG="${ALPINE_VERSION}-${JDK_NAME}-${JAVA_VER}"
+    docker tag tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} tekintian/alpine-openjdk:${FULL_TAG}
+    echo "   Tagged: ${FULL_TAG}"
 else
     echo "❌ Java test failed"
     exit 1
@@ -86,8 +91,10 @@ fi
 # 推送
 if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
     echo ""
-    smart_push "alpine-openjdk" "${ALPINE_VERSION}-${JDK_NAME}" "false"
-    cleanup_tags "alpine-openjdk" "${ALPINE_VERSION}-${JDK_NAME}"
+    # 推送带真实 Java 版本号的标签
+    smart_push "alpine-openjdk" "${FULL_TAG}" "false"
+    # 清理临时标签
+    cleanup_tags "alpine-openjdk" "${FULL_TAG}"
 fi
 
 echo ""
