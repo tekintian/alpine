@@ -1,5 +1,5 @@
 ARG ALPINE_VERSION="3.20" # Alpine 版本 全局变量,阶段内必须重新声明才能使用
-ARG BUILD_DATE=$(date -u --rfc-3339) || "2026-01-01T00:00:00Z"
+ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG ENVSUBST_VERSION="2.2.0"
 
 # ==================== Builder Stage ====================
@@ -15,7 +15,7 @@ ENV ALPINE_VERSION=${ALPINE_VERSION} \
 
 RUN set -ex; \
     if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
-        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
     fi && \
     apk update && \
     apk add --no-cache --virtual .build-deps \
@@ -49,6 +49,7 @@ ARG BUILD_DATE
 ARG ENVSUBST_VERSION
 ARG APK_MIRROR
 
+# TZ设置为Asia/Shanghai 以获得最佳兼容,PRC在旧版本里面无法工作
 ENV ALPINE_VERSION=${ALPINE_VERSION:-3.20} \
     BUILD_DATE=${BUILD_DATE:-2026-01-01T00:00:00Z} \
     ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0} \
@@ -70,14 +71,17 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.keywords="alpine,base-image,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
 
 
-COPY --from=builder "/usr/local/bin/envsubst" "/usr/bin/envsubst"
+COPY --from=builder "/usr/local/bin/envsubst" "/usr/local/bin/envsubst"
 COPY --from=builder "/opt/zoneinfo" "/usr/share/zoneinfo"
 
 RUN set -eux; \
     if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
-        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
     fi && \
-    chmod +x /usr/bin/envsubst && \
+    # 如果文件不存在,创建软链接 兼容路径
+    if [ ! -e /usr/bin/envsubst ]; then \
+        ln -sf /usr/local/bin/envsubst /usr/bin/envsubst; \
+    fi; \
     rm -f /etc/localtime && \
     ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
     echo "Asia/Shanghai" > /etc/timezone && \

@@ -74,7 +74,7 @@ COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN set -eux; \
     # 配置 APK 镜像源
     if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
-        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
     fi;  \
     apk update; \
     apk add --no-cache \

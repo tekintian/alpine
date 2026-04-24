@@ -22,7 +22,9 @@ ALPINE_VERSION="${1:-3.20}"
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
 # APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
 # 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
-APK_MIRROR="mirrors.ustc.edu.cn"
+APK_MIRROR="dl-cdn.alpinelinux.org"
+# APK_MIRROR="mirrors.ustc.edu.cn"
+
 echo "  Using APK mirror: ${APK_MIRROR}"
 
 echo "========================================="

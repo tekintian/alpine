@@ -1,4 +1,8 @@
 #!/bin/sh
+WORK_DIR=$(cd "$(dirname "$0")"; pwd)
+cd ${WORK_DIR}
+echo "working dir: ${WORK_DIR}"
+
 # jdk 17 仅在 alpine15以上版本可用
 # 生成 alpine3.15--- 3.17的容器
 for x in $(seq	15 17); \

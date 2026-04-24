@@ -42,7 +42,7 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
 
 RUN set -eux; \
 	if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
-        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
     fi; \
     apk update; \
 	# 安装 OpenSSH 服务器和依赖
