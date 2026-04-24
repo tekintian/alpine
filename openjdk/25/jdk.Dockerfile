@@ -41,11 +41,11 @@ RUN set -eux; \
 	# 安装 JDK
 	apk add --no-cache  ${JDK_NAME} bash ;\
 	\
-	# 清理 
-	cd $JAVA_HOME && rm -rf ASSEMBLY_EXCEPTION  README LICENSE ; \
+	# 清理 JDK/JRE 文档和多余文件（只保留运行必需的文件）
+	cd $JAVA_HOME && rm -rf ASSEMBLY_EXCEPTION LICENSE README.md release && \
 	if [ -d ${JAVA_HOME}/jre ]; then \
-	  cd ${JAVA_HOME}/jre && rm -rf ASSEMBLY_EXCEPTION  README LICENSE ; \
-	fi ; \
+	  cd ${JAVA_HOME}/jre && rm -rf ASSEMBLY_EXCEPTION LICENSE README.md release; \
+	fi && \
 	cd /tmp; \
 	rm -rf /var/cache/apk/* ;\
 	apk del --purge .build-deps; \

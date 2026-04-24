@@ -40,8 +40,10 @@ RUN set -eux; \
 	fi;\
 	\
 	#tiny jdk and jre dir
-	cd $JAVA_HOME && rm -rf ASSEMBLY_EXCEPTION  LICENSE  THIRD_PARTY_README ; \
-	cd $JAVA_HOME/jre && rm -rf ASSEMBLY_EXCEPTION  LICENSE  THIRD_PARTY_README ; \
+	cd $JAVA_HOME && rm -rf ASSEMBLY_EXCEPTION LICENSE THIRD_PARTY_README && \
+	if [ -d $JAVA_HOME/jre ]; then \
+	  cd $JAVA_HOME/jre && rm -rf ASSEMBLY_EXCEPTION LICENSE THIRD_PARTY_README; \
+	fi && \
 	cd /tmp; \
 	\
 	wget -O /usr/bin/envsubst "${SRC_URL}/envsubst";\

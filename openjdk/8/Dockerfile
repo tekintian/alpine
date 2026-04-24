@@ -50,10 +50,13 @@ RUN set -eux; \
 	  apk add --no-cache  ${JDK_NAME}; \
 	fi && \
 	\
-	# 清理 JDK 文档
+	# 清理 JDK/JRE 文档和多余文件（只保留运行必需的文件）
 	cd ${JAVA_HOME} && rm -rf ASSEMBLY_EXCEPTION LICENSE THIRD_PARTY_README && \
+	if [ -d ${JAVA_HOME}/jre ]; then \
+	  cd ${JAVA_HOME}/jre && rm -rf ASSEMBLY_EXCEPTION LICENSE THIRD_PARTY_README; \
+	fi && \
 	\
-	# 编译 envsubst（使用 git clone 避免兼容性问题）
+	# 清理
 	# apk add --no-cache --virtual .build-deps \
 	#     git \
 	#     gcc \

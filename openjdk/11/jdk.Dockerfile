@@ -44,9 +44,11 @@ RUN set -eux; \
 	  apk add --no-cache ${JDK_NAME} bash ;\
 	fi;\
 	\
-	#tiny 
-	cd $JAVA_HOME && rm -rf ASSEMBLY_EXCEPTION  README LICENSE ; \
-	cd $JAVA_HOME/jre && rm -rf ASSEMBLY_EXCEPTION  README LICENSE ; \
+	# 清理 JDK/JRE 文档和多余文件（只保留运行必需的文件）
+	cd $JAVA_HOME && rm -rf ASSEMBLY_EXCEPTION LICENSE README.md release && \
+	if [ -d ${JAVA_HOME}/jre ]; then \
+	  cd ${JAVA_HOME}/jre && rm -rf ASSEMBLY_EXCEPTION LICENSE README.md release; \
+	fi && \
 	cd /tmp; \
 	\
 	rm -rf /var/cache/apk/* ;\
