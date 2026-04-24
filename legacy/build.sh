@@ -8,7 +8,7 @@ WORK_DIR=$(cd "$(dirname "$0")"; pwd)
 SCRIPTS_DIR="$(cd "${WORK_DIR}/../scripts"; pwd)"
 
 # 接收版本参数
-VERSION="${1:-3.5}"
+ALPINE_VERSION="${1:-3.5}"
 
 if [ ! -f "${WORK_DIR}/${ALPINE_VERSION}/rootfs.tar.xz" ]; then
     echo "❌ Error: rootfs.tar.xz not found for version ${ALPINE_VERSION}"

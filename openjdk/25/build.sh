@@ -2,9 +2,9 @@
 # OpenJDK 通用构建脚本
 # 用法: ./build.sh [alpine_version] [jdk_type]
 # 示例: 
-#   ./build.sh 3.20        # 使用默认 jre-headless
-#   ./build.sh 3.20 -jre   # 明确指定 jre
-#   ./build.sh 3.20 -jdk   # 使用完整 JDK
+#   ./build.sh 3.23        # 使用默认 jre-headless
+#   ./build.sh 3.23 -jre   # 明确指定 jre
+#   ./build.sh 3.23 -jdk   # 使用完整 JDK
 
 set -eu
 
@@ -22,7 +22,7 @@ fi
 JDK_VERSION=$(basename "$WORK_DIR")
 
 # 接收参数
-ALPINE_VERSION="${1:-3.20}"
+ALPINE_VERSION="${1:-3.23}"
 JDK_TYPE="${2:--jre}"  # -jre 或 -jdk
 
 # APK mirror
@@ -59,7 +59,7 @@ echo "========================================="
 # 构建镜像
 docker build -f "${WORK_DIR}/Dockerfile" \
     -t tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} \
-    --build-arg VERSION="${ALPINE_VERSION}" \
+    --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \

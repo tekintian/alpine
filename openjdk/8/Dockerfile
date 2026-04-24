@@ -2,7 +2,7 @@ ARG ALPINE_VERSION="3.20"
 
 FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
 
-ARG VERSION
+ARG ALPINE_VERSION
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG JDK_NAME="openjdk8-jre-base"
 ARG JAVA_HOME="/usr/lib/jvm/java-1.8-openjdk"

@@ -29,7 +29,7 @@ fi
 
 # 为每个版本创建 Dockerfile
 create_dockerfile() {
-    VERSION=$1
+    ALPINE_VERSION=$1
     DIR="${LEGACY_DIR}/${ALPINE_VERSION}"
     
     cat > "${DIR}/Dockerfile" <<EOF
@@ -52,7 +52,7 @@ EOF
 
 # 为每个版本创建 build.sh
 create_build_script() {
-    VERSION=$1
+    ALPINE_VERSION=$1
     DIR="${LEGACY_DIR}/${ALPINE_VERSION}"
     
     cat > "${DIR}/build.sh" <<'EOF'
@@ -60,7 +60,7 @@ create_build_script() {
 set -eu
 
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
-VERSION=$(basename "$WORK_DIR")
+ALPINE_VERSION=$(basename "$WORK_DIR")
 
 if [ ! -f "${WORK_DIR}/rootfs.tar.xz" ]; then
     echo "❌ Error: rootfs.tar.xz not found"
@@ -177,7 +177,7 @@ get_full_version() {
 }
 
 download_rootfs() {
-    VERSION=$1
+    ALPINE_VERSION=$1
     FULL_VERSION=$(get_full_version $VERSION)
     
     if [ -z "$FULL_VERSION" ]; then

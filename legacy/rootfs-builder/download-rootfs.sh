@@ -20,7 +20,7 @@ get_full_version() {
 }
 
 download_rootfs() {
-    VERSION=$1
+    ALPINE_VERSION=$1
     FULL_VERSION=$(get_full_version $VERSION)
     
     if [ -z "$FULL_VERSION" ]; then

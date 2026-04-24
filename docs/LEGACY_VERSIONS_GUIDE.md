@@ -97,7 +97,7 @@ CMD ["/bin/sh"]
 set -eu
 
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
-VERSION="3.5"
+ALPINE_VERSION="3.5"
 
 echo "==> Building Alpine ${ALPINE_VERSION} (Legacy)..."
 
@@ -189,7 +189,7 @@ mv 3.8 legacy/
 #!/bin/sh
 set -eu
 
-VERSION="${1:-3.5}"
+ALPINE_VERSION="${1:-3.5}"
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
 
 if [ ! -f "${WORK_DIR}/rootfs.tar.xz" ]; then
@@ -260,7 +260,7 @@ set -eu
 BASE_URL="https://dl-cdn.alpinelinux.org/alpine"
 
 download_rootfs() {
-    VERSION=$1
+    ALPINE_VERSION=$1
     ARCH=${2:-x86_64}
     
     DIR="$(dirname "$0")/../${ALPINE_VERSION}"

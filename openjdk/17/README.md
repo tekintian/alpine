@@ -57,7 +57,7 @@ mkdir -p openjdk/17/resources
 ```bash
 cd openjdk/17
 docker build -t tekintian/alpine-openjdk:17 \
-  --build-arg VERSION=3.20 \
+  --build-arg ALPINE_VERSION=3.20 \
   --build-arg USE_LOCAL_RESOURCES=true \
   .
 ```
@@ -80,7 +80,7 @@ docker build -t tekintian/alpine-openjdk:17 \
 ```bash
 cd openjdk/17
 docker build -t tekintian/alpine-openjdk:17 \
-  --build-arg VERSION=3.20 \
+  --build-arg ALPINE_VERSION=3.20 \
   --build-arg RESOURCE_MIRROR=https://your-mirror.com \
   .
 ```
@@ -112,7 +112,7 @@ https://your-mirror.com/
 ```bash
 cd openjdk/17
 docker build -t tekintian/alpine-openjdk:17 \
-  --build-arg VERSION=3.20 \
+  --build-arg ALPINE_VERSION=3.20 \
   .
 ```
 
@@ -132,7 +132,7 @@ docker build -t tekintian/alpine-openjdk:17 \
 
 ```bash
 docker build -t tekintian/alpine-openjdk:17 \
-  --build-arg VERSION=3.20 \
+  --build-arg ALPINE_VERSION=3.20 \
   --build-arg APK_MIRROR=mirrors.aliyun.com \
   --build-arg USE_LOCAL_RESOURCES=true \
   .
@@ -148,7 +148,7 @@ docker build -t tekintian/alpine-openjdk:17 \
 
 ```bash
 docker build -t tekintian/alpine-openjdk:17 \
-  --build-arg VERSION=3.20 \
+  --build-arg ALPINE_VERSION=3.20 \
   --build-arg ENVSUBST_VERSION=2.2.0 \
   --build-arg USE_LOCAL_RESOURCES=true \
   .

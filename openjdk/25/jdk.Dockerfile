@@ -1,7 +1,7 @@
 ARG ALPINE_VERSION=3.23
 FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse AS alpine
 
-ARG VERSION
+ARG ALPINE_VERSION
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG JDK_NAME="openjdk25-jdk"
 ARG JAVA_HOME="/usr/lib/jvm/java-25-openjdk"

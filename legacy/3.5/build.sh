@@ -2,7 +2,7 @@
 set -eu
 
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
-VERSION=$(basename "$WORK_DIR")
+ALPINE_VERSION=$(basename "$WORK_DIR")
 
 if [ ! -f "${WORK_DIR}/rootfs.tar.xz" ]; then
     echo "❌ Error: rootfs.tar.xz not found"

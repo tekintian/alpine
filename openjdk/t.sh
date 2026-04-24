@@ -4,7 +4,7 @@
 # @Last Modified by:   Tekin Tian
 # @Last Modified time: 2022-11-28 22:35:51
 
-VERSION="3.1"
+ALPINE_VERSION="3.1"
 JDK_NAME="aaa"
 
 # set -eux

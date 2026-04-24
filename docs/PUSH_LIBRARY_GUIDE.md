@@ -262,7 +262,7 @@ set -eu
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
 . "${WORK_DIR}/../../scripts/push-lib.sh"
 
-VERSION="3.5"
+ALPINE_VERSION="3.5"
 
 # 构建
 docker build -t tekintian/alpine:${ALPINE_VERSION} .

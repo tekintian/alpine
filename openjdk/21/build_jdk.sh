@@ -15,7 +15,7 @@ else
 fi
 
 # 接收版本参数
-VERSION="${1:-3.20}"
+ALPINE_VERSION="${1:-3.20}"
 
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
 JDK_NAME="openjdk21-jdk"
@@ -31,7 +31,7 @@ echo "========================================="
 # 构建镜像
 docker build -f "${WORK_DIR}/jdk.Dockerfile" \
     -t tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} \
-    --build-arg VERSION="${ALPINE_VERSION}" \
+    --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \

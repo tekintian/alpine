@@ -210,7 +210,7 @@ docker build \
 
 ```bash
 docker build \
-  --build-arg VERSION=3.20 \
+  --build-arg ALPINE_VERSION=3.20 \
   --build-arg APK_MIRROR=mirrors.aliyun.com \
   --build-arg ENVSUBST_VERSION=2.2.0 \
   --build-arg USE_LOCAL_RESOURCES=true \
@@ -232,7 +232,7 @@ build-openjdk-17:
     - cd openjdk/17
     - docker build 
         --build-arg USE_LOCAL_RESOURCES=${USE_LOCAL_RESOURCES}
-        --build-arg VERSION=3.20
+        --build-arg ALPINE_VERSION=3.20
         -t ${CI_REGISTRY_IMAGE}:openjdk-17 .
     - docker push ${CI_REGISTRY_IMAGE}:openjdk-17
   cache:
@@ -263,7 +263,7 @@ jobs:
           cd openjdk/17
           docker build \
             --build-arg USE_LOCAL_RESOURCES=true \
-            --build-arg VERSION=3.20 \
+            --build-arg ALPINE_VERSION=3.20 \
             -t myimage .
 ```
 
@@ -292,12 +292,12 @@ for version in 8 11 17; do
     if [ "${USE_LOCAL}" = "true" ]; then
         docker build \
             --build-arg USE_LOCAL_RESOURCES=true \
-            --build-arg VERSION=${ALPINE_VERSION} \
+            --build-arg ALPINE_VERSION=${ALPINE_VERSION} \
             -t tekintian/alpine-openjdk:${version}-${ALPINE_VERSION} \
             .
     else
         docker build \
-            --build-arg VERSION=${ALPINE_VERSION} \
+            --build-arg ALPINE_VERSION=${ALPINE_VERSION} \
             -t tekintian/alpine-openjdk:${version}-${ALPINE_VERSION} \
             .
     fi

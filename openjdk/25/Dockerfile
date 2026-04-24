@@ -1,16 +1,12 @@
-ARG ALPINE_VERSION="3.20"
+ARG ALPINE_VERSION="3.23"
+
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
+
+ARG ALPINE_VERSION
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG JDK_NAME="openjdk25-jre-headless"
 ARG JAVA_HOME="/usr/lib/jvm/java-25-openjdk"
 ARG ENVSUBST_VERSION="2.2.0"
-
-FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
-
-ARG VERSION
-ARG BUILD_DATE
-ARG JDK_NAME
-ARG JAVA_HOME
-ARG ENVSUBST_VERSION
 ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
@@ -40,7 +36,7 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.base.name="ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse" \
       org.opencontainers.image.keywords="alpine,openjdk,java,jre,jdk,base-image,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
 
-RUN set -eux; \
+RUN set -ex; \
 	# 配置 APK 镜像源
     if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
         sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
