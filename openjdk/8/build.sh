@@ -25,6 +25,11 @@ JDK_VERSION=$(basename "$WORK_DIR")
 ALPINE_VERSION="${1:-3.20}"
 JDK_TYPE="${2:--jre}"  # -jre 或 -jdk
 
+# APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
+# 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
+APK_MIRROR="dl-cdn.alpinelinux.org"
+# APK_MIRROR="mirrors.ustc.edu.cn"
+
 # 设置 JDK 名称和 JAVA_HOME
 case "$JDK_TYPE" in
     -jre)
@@ -58,6 +63,7 @@ docker build -f "${WORK_DIR}/Dockerfile" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \
     --build-arg ENVSUBST_VERSION="${ENVSUBST_VERSION}" \
+    --build-arg APK_MIRROR="${APK_MIRROR}" \
     "${WORK_DIR}"
 
 echo ""
@@ -66,12 +72,14 @@ echo "✅ Build complete: tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME}
 # 测试
 echo ""
 echo "🧪 Testing..."
+JAVA_VER=""
 if docker run --rm tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} java -version 2>&1 | grep -q "version"; then
     echo "✅ Java is working!"
     
     # 获取 Java 版本号
     JAVA_VER=$(docker run --rm tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} java -version 2>&1 | grep "version" | cut -d'"' -f2)
     echo "   Version: ${JAVA_VER}"
+    docker tag tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME}-${JAVA_VER}
 else
     echo "❌ Java test failed"
     exit 1
@@ -80,11 +88,11 @@ fi
 # 推送
 if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
     echo ""
-    smart_push "alpine-openjdk" "${ALPINE_VERSION}-${JDK_NAME}" "false"
+    smart_push "alpine-openjdk" "${ALPINE_VERSION}-${JDK_NAME}-${JAVA_VER}" "false"
     cleanup_tags "alpine-openjdk" "${ALPINE_VERSION}-${JDK_NAME}"
 fi
 
 echo ""
 echo "========================================="
-echo "  ✅ OpenJDK ${JDK_VERSION} build complete!"
+echo "  ✅ OpenJDK ${JDK_NAME}-${JAVA_VER} build complete!"
 echo "========================================="

@@ -21,7 +21,11 @@ ENV APK_MIRROR=${APK_MIRROR} \
     JAVA_HOME="${JAVA_HOME}"
 
 RUN set -eux; \
-	sed -i -e "s/dl-cdn.alpinelinux.org/${APK_MIRROR}/" /etc/apk/repositories ;\
+	# 配置 APK 镜像源
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi;  \
+	apk update; \
 	apk add --no-cache --virtual .build-deps \
 	    wget \
 	    unzip \

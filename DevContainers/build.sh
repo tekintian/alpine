@@ -5,23 +5,27 @@ set -euo pipefail
 export DOCKER_BUILDKIT=0
 export COMPOSE_DOCKER_CLI_BUILD=0
 
+WORK_DIR=$(cd "$(dirname "$0")"; pwd)
+
+echo "working dir: ${WORK_DIR}"
+
 # ========================= 引入通用推送库 =========================
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${PROJECT_ROOT}/scripts/push-lib.sh"
 
 # ========================= 语言及版本配置项 =========================
-ALPINE_VERSION="3.20" # 3.23, 3.20, 3.19, 3.18
-PYTHON_VERSION="3.11.15" # 3.14.4,3.13.13, 3.12.13, 3.11.15, 3.10.20, 3.9.25
+ALPINE_VERSION="3.15" # 3.23, 3.20, 3.19, 3.18
+PYTHON_VERSION="3.10.20" # 3.14.4,3.13.13, 3.12.13, 3.11.15, 3.10.20, 3.9.25
 PYTHON2_VERSION="2.7.18" # 2.7.18
-NODE_VERSION="20.20.2" # 最新版本25.9.0 ,可选:20.20.2, 18.20.8, 16.20.2, 12.22.12, 8.17.0
+NODE_VERSION="8.17.0" # 最新版本25.9.0 ,可选:20.20.2, 18.20.8, 16.20.2, 12.22.12, 8.17.0
 GO_VERSION="1.24.12" # 1.25.7, 1.24.12, 1.23.18, 1.22.12
 
 
 # 开关选项 (y 安装, n 不安装)
 INSTALL_NODE="y"
-INSTALL_PYTHON="y"
-INSTALL_PYTHON2="n"
+INSTALL_PYTHON="n"
+INSTALL_PYTHON2="y"
 INSTALL_GO="y"
 INSTALL_RUST="n"
 INSTALL_CSHARP="n"
@@ -31,7 +35,8 @@ DISABLE_PYTHON_TESTS="y"
 
 # APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
 # 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
-APK_MIRROR="mirrors.ustc.edu.cn"
+APK_MIRROR="dl-cdn.alpinelinux.org"
+# APK_MIRROR="mirrors.ustc.edu.cn"
 
 # ========================= 动态生成镜像 Tag =========================
 # 镜像名称（不含仓库前缀）
@@ -91,7 +96,7 @@ docker build \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg DEV_VERSION="${DEV_VERSION}" \
     --build-arg APK_MIRROR="${APK_MIRROR}" \
-    -f Dockerfile .
+    -f ${WORK_DIR}/Dockerfile ${WORK_DIR}
 
 echo -e "\n\033[1;32m✅ 构建完成！\033[0m"
 

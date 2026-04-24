@@ -24,6 +24,11 @@ JDK_VERSION=$(basename "$WORK_DIR")
 # 接收参数
 ALPINE_VERSION="${1:-3.20}"
 JDK_TYPE="${2:--jre}"  # -jre 或 -jdk
+# APK mirror
+# mirrors.tuna.tsinghua.edu.cn
+# mirrors.aliyun.com
+# 
+APK_MIRROR="dl-cdn.alpinelinux.org"
 
 # 设置 JDK 名称和 JAVA_HOME
 case "$JDK_TYPE" in
@@ -58,6 +63,7 @@ docker build -f "${WORK_DIR}/Dockerfile" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \
     --build-arg ENVSUBST_VERSION="${ENVSUBST_VERSION}" \
+    --build-arg APK_MIRROR="${APK_MIRROR}" \
     "${WORK_DIR}"
 
 echo ""

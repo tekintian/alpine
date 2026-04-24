@@ -9,7 +9,15 @@
 # Fail hard and fast
 set -eo pipefail
 
-WORK_DIR=$(cd $(dirname $0); pwd)
+WORK_DIR=$(cd "$(dirname "$0")"; pwd)
+SCRIPTS_DIR="$(cd "${WORK_DIR}/../../scripts"; pwd)"
+
+# 加载推送库
+if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
+    . "${SCRIPTS_DIR}/push-lib.sh"
+else
+    echo "⚠️  Warning: push-lib.sh not found, using basic push logic"
+fi
 
 # 接收版本参数
 if [ "x$1" = 'x' ]; then
@@ -26,11 +34,6 @@ else
 fi
 
 
-RELEASE_URL="https://github.com/tekintian/alpine/archive/refs/heads/master.tar.gz"
-# 国内加速下载Github  https://gh.flyinbug.top/gh/{github下载地址}
-GITHUB_MIRROR="https://gh.flyinbug.top/gh/"
-
-SRC_URL="http://docker.lan.yunnan.ws"
 #构建时间 2022-11-28T19:54:36
 BUILD_DATE=`date +%Y-%m-%dT%H:%M:%S`
 
@@ -38,18 +41,15 @@ JDK_NAME="openjdk8"
 
 JAVA_HOME="/usr/lib/jvm/java-1.8-openjdk"
 # 
-# APK mirror
-# mirrors.tuna.tsinghua.edu.cn
-# mirrors.aliyun.com
-# 
-APK_MIRROR="mirrors.aliyun.com"
+# APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
+# 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
+APK_MIRROR="dl-cdn.alpinelinux.org"
+# APK_MIRROR="mirrors.ustc.edu.cn"
 
 EXTAG="_${VERSION}"
 
 docker build -f ${WORK_DIR}/jdk.Dockerfile -t tekintian/alpine-openjdk:${VERSION}-${JDK_NAME} \
-    --build-arg SRC_URL="${SRC_URL}" \
     --build-arg VERSION="${VERSION}" \
-    --build-arg RELEASE_URL="${GITHUB_MIRROR}${RELEASE_URL}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \
@@ -64,13 +64,20 @@ DJAVA_VER=$(docker run --rm tekintian/alpine-openjdk:${VERSION}-${JDK_NAME} java
 
 if [ "$DJAVA_VER" ];then
     docker tag tekintian/alpine-openjdk:${VERSION}-${JDK_NAME} tekintian/alpine-openjdk:${DJAVA_VER}${EXTAG}
-    docker push tekintian/alpine-openjdk:${DJAVA_VER}${EXTAG}
-    docker rmi tekintian/alpine-openjdk:${VERSION}-${JDK_NAME}
+
 else
     echo "\$DJAVA_VER JAVA版本信息获取失败！！"
 fi
 
-if [ "${LTAG}" != 'N' ];then
-    docker tag tekintian/alpine-openjdk:${DJAVA_VER}${EXTAG} tekintian/alpine-openjdk:${LTAG}
-    docker push tekintian/alpine-openjdk:${LTAG}
+
+# 推送
+if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
+    echo ""
+    smart_push "alpine-openjdk" "${ALPINE_VERSION}-${JDK_NAME}-${JAVA_VER}" "false"
+    cleanup_tags "alpine-openjdk" "${ALPINE_VERSION}-${JDK_NAME}"
 fi
+
+echo ""
+echo "========================================="
+echo "  ✅ OpenJDK ${JDK_NAME}-${JAVA_VER} build complete!"
+echo "========================================="

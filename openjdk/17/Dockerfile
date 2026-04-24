@@ -4,13 +4,14 @@ ARG JDK_NAME="openjdk17-jre-headless"
 ARG JAVA_HOME="/usr/lib/jvm/java-17-openjdk"
 ARG ENVSUBST_VERSION="2.2.0"
 
-FROM alpine:${VERSION}
+FROM ghcr.io/tekintian/alpine:${VERSION}-tse
 
 ARG VERSION
 ARG BUILD_DATE
 ARG JDK_NAME
 ARG JAVA_HOME
 ARG ENVSUBST_VERSION
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 ENV ALPINE_VERSION=${VERSION} \
     BUILD_DATE=${BUILD_DATE} \
@@ -36,17 +37,21 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}-${JDK_NAME}" \
       org.opencontainers.image.vendor="tekintian" \
-      org.opencontainers.image.base.name="alpine:${VERSION}" \
+      org.opencontainers.image.base.name="ghcr.io/tekintian/alpine:${VERSION}-tse" \
       org.opencontainers.image.keywords="alpine,openjdk,java,jre,jdk,base-image,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
 
 RUN set -eux; \
-	apk update && \
+	# 配置 APK 镜像源
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi;  \
+	apk update; \
 	\
 	# 安装 JDK/JRE 和依赖
 	if [ "${VERSION}" = "3.3" ]; then \
-	  apk add --no-cache libintl ${JDK_NAME} su-exec; \
+	  apk add --no-cache  ${JDK_NAME}; \
 	else \
-	  apk add --no-cache libintl ${JDK_NAME} tini su-exec; \
+	  apk add --no-cache  ${JDK_NAME} ; \
 	fi && \
 	\
 	# 清理 JDK 文档
@@ -56,30 +61,30 @@ RUN set -eux; \
 	fi && \
 	\
 	# 编译 envsubst（使用 git clone 避免兼容性问题）
-	apk add --no-cache --virtual .build-deps \
-	    git \
-	    gcc \
-	    make \
-	    libc-dev \
-	    tzdata && \
-	cd /tmp && \
-	git clone --depth 1 --branch v${ENVSUBST_VERSION} \
-	    https://github.com/tekintian/envsubst.git && \
-	cd envsubst && \
-	make && make install && \
-	chmod +x /usr/local/bin/envsubst && \
-	mv /usr/local/bin/envsubst /usr/bin/envsubst && \
-	\
-	# 设置时区
-	mkdir -p /usr/share/zoneinfo/Asia && \
-	rm -f /etc/localtime && \
-	ln -sf /usr/share/zoneinfo/PRC /etc/localtime && \
-	ln -sf /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
-	echo "Asia/Shanghai" > /etc/timezone && \
-	\
+	# apk add --no-cache --virtual .build-deps \
+	#     git \
+	#     gcc \
+	#     make \
+	#     libc-dev \
+	#     tzdata && \
+	# cd /tmp && \
+	# git clone --depth 1 --branch v${ENVSUBST_VERSION} \
+	#     https://github.com/tekintian/envsubst.git && \
+	# cd envsubst && \
+	# make && make install && \
+	# chmod +x /usr/local/bin/envsubst && \
+	# mv /usr/local/bin/envsubst /usr/bin/envsubst && \
+	# \
+	# # 设置时区
+	# mkdir -p /usr/share/zoneinfo/Asia && \
+	# rm -f /etc/localtime && \
+	# ln -sf /usr/share/zoneinfo/PRC /etc/localtime && \
+	# ln -sf /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai && \
+	# echo "Asia/Shanghai" > /etc/timezone && \
+	# \
 	# 清理
-	rm -rf /var/cache/apk/* /tmp/* && \
-	apk del --purge .build-deps
+	# apk del --purge .build-deps
+	rm -rf /var/cache/apk/* /tmp/*
 
 # Override stop signal to stop process gracefully
 STOPSIGNAL SIGQUIT

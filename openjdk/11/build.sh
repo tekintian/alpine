@@ -43,6 +43,11 @@ esac
 
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
 ENVSUBST_VERSION="2.2.0"
+# APK mirror
+# mirrors.tuna.tsinghua.edu.cn
+# mirrors.aliyun.com
+# 
+APK_MIRROR="dl-cdn.alpinelinux.org"
 
 echo "========================================="
 echo "  Building OpenJDK ${JDK_VERSION} (${JDK_TYPE})"
@@ -58,6 +63,7 @@ docker build -f "${WORK_DIR}/Dockerfile" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \
     --build-arg ENVSUBST_VERSION="${ENVSUBST_VERSION}" \
+    --build-arg APK_MIRROR="${APK_MIRROR}" \
     "${WORK_DIR}"
 
 echo ""

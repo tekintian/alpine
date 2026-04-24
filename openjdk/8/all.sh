@@ -4,9 +4,9 @@ cd ${WORK_DIR}
 echo "working dir: ${WORK_DIR}"
 
 # 生成 alpine3.3--- 3.17的容器
-# openjdk1.8 on alpine3.3--3.17
+# openjdk1.8 on alpine3.3--3.23
 # 
-for x in $(seq 3 17); \
+for x in $(seq 3 23); \
 do \
 
 echo "building alpine 3.${x}"

@@ -1,27 +1,36 @@
-ARG VERSION=latest
-FROM alpine:${VERSION} AS alpine
+ARG VERSION=3.23
+FROM ghcr.io/tekintian/alpine:${VERSION}-tse AS alpine
 
-ARG VERSION="latest"
-ARG SRC_URL="http://docker.lan.yunnan.ws"
-ARG BUILD_DATE="2022-11-28T19:54:36"
+ARG VERSION
+ARG BUILD_DATE="2026-04-18T19:54:36"
 ARG JDK_NAME="openjdk11-jre-base"
 ARG JAVA_HOME="/usr/lib/jvm/java-11-openjdk"
-ARG APK_MIRROR="mirrors.aliyun.com"
+ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
-LABEL maintainer="TekinTian tekintian@gmail.com" \
-      name="openjdk" \
-      version="${JDK_NAME}" \
-      description="${JDK_NAME} with Alpine ${VERSION} linux Docker images" \
-      url="http://ai.tekin.cn" \
-      build.date="$BUILD_DATE" \
-      repo.url="https://hub.docker.com/r/tekintian/alpine-openjdk"
+LABEL maintainer="tekintian <tekintian@gmail.com>" \
+      name="alpine-openjdk" \
+      version="${VERSION}-${JDK_NAME}" \
+      org.opencontainers.image.authors="tekintian <tekintian@gmail.com>" \
+      org.opencontainers.image.source="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.url="https://ai.tekin.cn/" \
+      org.opencontainers.image.documentation="https://github.com/tekintian/alpine" \
+      org.opencontainers.image.title="alpine-openjdk (Alpine ${VERSION} with OpenJDK ${JDK_NAME})" \
+      org.opencontainers.image.description="Alpine ${VERSION} 基础镜像，集成 ${JDK_NAME}、PRC 时区和 envsubst 工具。专为运行 Java 11 应用程序设计，轻量级、安全、精简的 Docker 基础镜像。支持多架构，适用于各种 Java 11 应用场景，构建时间 ${BUILD_DATE}。" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}-${JDK_NAME}" \
+      org.opencontainers.image.vendor="tekintian" \
+      org.opencontainers.image.base.name="alpine:${VERSION}" \
+      org.opencontainers.image.keywords="alpine,openjdk,java,jre,jdk11,java11,base-image,PRC,envsubst,tzdata,轻量级,安全,Docker,多架构"
 
 # ENV SET
 ENV APK_MIRROR=${APK_MIRROR} \
     JAVA_HOME="${JAVA_HOME}"
 
 RUN set -eux; \
-	sed -i -e "s/dl-cdn.alpinelinux.org/${APK_MIRROR}/" /etc/apk/repositories ;\
+	if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi; \
+	apk update; \
 	apk add --no-cache --virtual .build-deps \
 	    wget \
 	    unzip \
@@ -30,9 +39,9 @@ RUN set -eux; \
 	\
 	# alpine 3.3中没有tini
 	if [ "${VERSION}" = "3.3" ]; then \
-	  apk add --no-cache libintl ${JDK_NAME} su-exec bash ;\
+	  apk add --no-cache ${JDK_NAME} bash ;\
 	else \
-	  apk add --no-cache libintl ${JDK_NAME} tini su-exec bash ;\
+	  apk add --no-cache ${JDK_NAME} bash ;\
 	fi;\
 	\
 	#tiny 
@@ -40,17 +49,6 @@ RUN set -eux; \
 	cd $JAVA_HOME/jre && rm -rf ASSEMBLY_EXCEPTION  README LICENSE ; \
 	cd /tmp; \
 	\
-	wget -O /usr/bin/envsubst "${SRC_URL}/envsubst";\
-	chmod +x /usr/bin/envsubst ; \
-	\
-	wget http://docker.lan.yunnan.ws/zoneinfo.zip -O zoneinfo.zip;\
-	mkdir -p /usr/share ;\
-	unzip -d /usr/share/ zoneinfo.zip ;\
-	rm -rf /etc/localtime ;\
-	mkdir -p /usr/share/zoneinfo/Asia ;\
-	ln -sf /usr/share/zoneinfo/PRC /etc/localtime ;\
-	ln -sf /usr/share/zoneinfo/PRC /usr/share/zoneinfo/Asia/Shanghai ;\
-	echo "Asia/Shanghai" >  /etc/timezone ;\
 	rm -rf /var/cache/apk/* ;\
 	apk del --purge .build-deps; \
 	rm -rf /tmp/*
