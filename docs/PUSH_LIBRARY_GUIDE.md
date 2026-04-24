@@ -385,7 +385,7 @@ fi
 set -eu
 
 # 构建所有版本
-for VERSION in 3.18 3.19 3.20; do
+for ALPINE_VERSION in 3.18 3.19 3.20; do
     echo ""
     echo "========================================="
     echo "  Building Alpine ${ALPINE_VERSION}"

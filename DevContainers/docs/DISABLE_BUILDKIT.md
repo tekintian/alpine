@@ -101,10 +101,10 @@ RUN set -eux; \
 
 ```bash
 # Bash 风格（不推荐）
-export VAR="${VERSION%.*}"
+export VAR="${ALPINE_VERSION%.*}"
 
 # POSIX 兼容（推荐）
-export MAIN_VER="$(echo "$VERSION" | cut -d. -f1)"
+export MAIN_VER="$(echo "$ALPINE_VERSION" | cut -d. -f1)"
 ```
 
 ---

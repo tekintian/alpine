@@ -223,7 +223,7 @@ echo ""
 
 VERSIONS="3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8"
 
-for VERSION in $VERSIONS; do
+for ALPINE_VERSION in $VERSIONS; do
     DIR="$(dirname "$0")/${ALPINE_VERSION}"
     
     if [ -d "$DIR" ]; then
@@ -267,7 +267,7 @@ download_rootfs() {
     mkdir -p "$DIR"
     
     # 确定版本号格式
-    case $VERSION in
+    case $ALPINE_VERSION in
         3.0) FULL_VERSION="3.0.7" ;;
         3.1) FULL_VERSION="3.1.6" ;;
         3.2) FULL_VERSION="3.2.8" ;;
@@ -278,7 +278,7 @@ download_rootfs() {
         3.7) FULL_VERSION="3.7.3" ;;
         3.8) FULL_VERSION="3.8.5" ;;
         *) 
-            echo "Unknown version: $VERSION"
+            echo "Unknown version: $ALPINE_VERSION"
             return 1
             ;;
     esac
@@ -307,8 +307,8 @@ download_rootfs() {
 }
 
 # 下载所有版本
-for VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
-    download_rootfs $VERSION || true
+for ALPINE_VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
+    download_rootfs $ALPINE_VERSION || true
 done
 
 echo ""
@@ -472,7 +472,7 @@ set -eu
 
 echo "Testing legacy Alpine versions..."
 
-for VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
+for ALPINE_VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
     echo -n "Testing ${ALPINE_VERSION}... "
     
     if docker run --rm tekintian/alpine:${ALPINE_VERSION} cat /etc/alpine-release 2>/dev/null | grep -q "${ALPINE_VERSION}"; then

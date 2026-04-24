@@ -4,13 +4,13 @@
 
 在构建 OpenJDK 11 镜像时出现错误：
 ```
-/bin/sh: VERSION: parameter not set
+/bin/sh: ALPINE_VERSION: parameter not set
 ```
 
 Docker 警告：
 ```
-- UndefinedVar: Usage of undefined variable '$VERSION' (line 10)
-- UndefinedVar: Usage of undefined variable '$VERSION' (line 22)
+- UndefinedVar: Usage of undefined variable '$ALPINE_VERSION' (line 10)
+- UndefinedVar: Usage of undefined variable '$ALPINE_VERSION' (line 22)
 ```
 
 ## 🔍 根本原因
@@ -22,52 +22,52 @@ Docker 的 ARG 变量有**作用域限制**：
 
 ### 错误的写法
 ```dockerfile
-ARG VERSION="3.20"
-FROM alpine:${VERSION}
+ARG ALPINE_VERSION="3.20"
+FROM alpine:${ALPINE_VERSION}
 
-# ❌ 这里 VERSION 不可用！
-RUN echo ${VERSION}
+# ❌ 这里 ALPINE_VERSION 不可用！
+RUN echo ${ALPINE_VERSION}
 ```
 
 ### 正确的写法
 ```dockerfile
-ARG VERSION="3.20"
-FROM alpine:${VERSION}
+ARG ALPINE_VERSION="3.20"
+FROM alpine:${ALPINE_VERSION}
 
-# ✅ 重新声明，使 VERSION 在后续指令中可用
-ARG VERSION
+# ✅ 重新声明，使 ALPINE_VERSION 在后续指令中可用
+ARG ALPINE_VERSION
 
 # ✅ 现在可以使用了
-RUN echo ${VERSION}
+RUN echo ${ALPINE_VERSION}
 ```
 
 ## ✅ 修复方案
 
-在所有 OpenJDK 版本的 Dockerfile 中，在 FROM 指令后重新声明 `ARG VERSION`：
+在所有 OpenJDK 版本的 Dockerfile 中，在 FROM 指令后重新声明 `ARG ALPINE_VERSION`：
 
 ### OpenJDK 8, 17, 21, 25（已正确）
 ```dockerfile
-ARG VERSION="3.20"
-FROM ghcr.io/tekintian/alpine:${VERSION}-tse
+ARG ALPINE_VERSION="3.20"
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
 
-ARG VERSION  # ✅ 已重新声明
+ARG ALPINE_VERSION  # ✅ 已重新声明
 ARG BUILD_DATE="..."
 ...
 ```
 
 ### OpenJDK 11（已修复）
 ```dockerfile
-ARG VERSION="3.20"
-FROM ghcr.io/tekintian/alpine:${VERSION}-tse
+ARG ALPINE_VERSION="3.20"
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
 
-ARG VERSION  # ✅ 添加了这行
+ARG ALPINE_VERSION  # ✅ 添加了这行
 ARG BUILD_DATE="..."
 ...
 ```
 
 ## 📋 修复的文件
 
-- ✅ [openjdk/11/Dockerfile](file:///Volumes/work/Github/docker_project/docker_alpine/alpine/openjdk/11/Dockerfile) - 添加了 `ARG VERSION` 重新声明
+- ✅ [openjdk/11/Dockerfile](file:///Volumes/work/Github/docker_project/docker_alpine/alpine/openjdk/11/Dockerfile) - 添加了 `ARG ALPINE_VERSION` 重新声明
 
 ## 🎯 验证结果
 
@@ -75,7 +75,7 @@ ARG BUILD_DATE="..."
 ```bash
 cd openjdk/11
 docker build -f Dockerfile \
-  --build-arg VERSION="3.20" \
+  --build-arg ALPINE_VERSION="3.20" \
   --build-arg JDK_NAME="openjdk11-jre-headless" \
   --build-arg JAVA_HOME="/usr/lib/jvm/java-11-openjdk" \
   .
@@ -100,16 +100,16 @@ RUN echo ${APP_VERSION}  # ✅ 可以使用
 
 ### 规则 3: 跨 FROM 的 ARG
 ```dockerfile
-ARG VERSION=3.20
-FROM alpine:${VERSION}  # ✅ 第一阶段可以使用
+ARG ALPINE_VERSION=3.20
+FROM alpine:${ALPINE_VERSION}  # ✅ 第一阶段可以使用
 
-ARG VERSION  # ⚠️ 必须重新声明
-FROM alpine:${VERSION}  # ✅ 第二阶段可以使用
+ARG ALPINE_VERSION  # ⚠️ 必须重新声明
+FROM alpine:${ALPINE_VERSION}  # ✅ 第二阶段可以使用
 ```
 
 ### 规则 4: 默认值
 ```dockerfile
-ARG VERSION  # 重新声明时不要设置默认值
+ARG ALPINE_VERSION  # 重新声明时不要设置默认值
 # 默认值在第一次声明时设置
 ```
 

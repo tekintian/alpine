@@ -65,7 +65,7 @@ fi
 # 推送
 if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
     echo ""
-    IS_LATEST=$(is_latest_version "$VERSION")
+    IS_LATEST=$(is_latest_version "$ALPINE_VERSION")
     smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"
     cleanup_tags "alpine" "${ALPINE_VERSION}"
 fi

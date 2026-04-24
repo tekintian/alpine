@@ -260,7 +260,7 @@ LATEST=$(get_latest_alpine_version)
 echo "Latest version: ${LATEST}"
 
 # 构建最新版本 + 前两个版本
-for VERSION in $(seq $((LATEST_MINOR - 2)) $LATEST_MINOR); do
+for ALPINE_VERSION in $(seq $((LATEST_MINOR - 2)) $LATEST_MINOR); do
     ./base/build.sh "3.${ALPINE_VERSION}"
 done
 ```

@@ -89,15 +89,15 @@ EOF
 # 创建所有版本的 Dockerfile 和 build.sh
 echo ""
 echo "📝 Creating Dockerfiles and build scripts..."
-for VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6; do
-    create_dockerfile $VERSION
-    create_build_script $VERSION
+for ALPINE_VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6; do
+    create_dockerfile $ALPINE_VERSION
+    create_build_script $ALPINE_VERSION
 done
 
 # 为 3.7 和 3.8 也创建 build.sh（它们已有 Dockerfile）
-for VERSION in 3.7 3.8; do
+for ALPINE_VERSION in 3.7 3.8; do
     if [ -d "${LEGACY_DIR}/${ALPINE_VERSION}" ]; then
-        create_build_script $VERSION
+        create_build_script $ALPINE_VERSION
     fi
 done
 
@@ -117,7 +117,7 @@ VERSIONS="3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8"
 SUCCESS=0
 FAILED=0
 
-for VERSION in $VERSIONS; do
+for ALPINE_VERSION in $VERSIONS; do
     DIR="$(dirname "$0")/${ALPINE_VERSION}"
     
     if [ -d "$DIR" ] && [ -f "${DIR}/build.sh" ]; then
@@ -178,7 +178,7 @@ get_full_version() {
 
 download_rootfs() {
     ALPINE_VERSION=$1
-    FULL_VERSION=$(get_full_version $VERSION)
+    FULL_VERSION=$(get_full_version $ALPINE_VERSION)
     
     if [ -z "$FULL_VERSION" ]; then
         echo "⚠️  Unknown version: ${ALPINE_VERSION}"
@@ -216,8 +216,8 @@ echo "  Downloading Legacy Alpine Rootfs"
 echo "========================================="
 echo ""
 
-for VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
-    download_rootfs $VERSION || true
+for ALPINE_VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
+    download_rootfs $ALPINE_VERSION || true
 done
 
 echo ""

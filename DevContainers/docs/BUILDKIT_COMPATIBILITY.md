@@ -241,7 +241,7 @@ curl -fsSL https://get.docker.com | sh
 
 3. **在 RUN 中使用 POSIX 兼容命令**
    ```dockerfile
-   RUN export MAIN_VER="$(echo "$VERSION" | cut -d. -f1)"
+   RUN export MAIN_VER="$(echo "$ALPINE_VERSION" | cut -d. -f1)"
    ```
 
 4. **明确指定 Shell**

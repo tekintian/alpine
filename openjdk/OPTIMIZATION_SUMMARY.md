@@ -10,7 +10,7 @@
 
 2. **变量错误**
    - OpenJDK 8 build.sh: 使用了未定义的 `JAVA_VER` 变量（应该是局部变量）
-   - build_jdk.sh: 混用 `ALPINE_VERSION` 和 `VERSION`，`DJAVA_VER` 和 `JAVA_VER`
+   - build_jdk.sh: 混用 `ALPINE_VERSION` 和 `ALPINE_VERSION`，`DJAVA_VER` 和 `JAVA_VER`
 
 3. **标签格式混乱**
    - build.sh: `{alpine}-{package}` （缺少 Java 版本）
@@ -62,7 +62,7 @@ cleanup_tags "alpine-openjdk" "${FULL_TAG}"
 ```
 
 ##### build_jdk.sh (8/11/17)
-- 统一使用 `VERSION` 变量（不再混用 `ALPINE_VERSION`）
+- 统一使用 `ALPINE_VERSION` 变量（不再混用 `ALPINE_VERSION`）
 - 统一使用 `JAVA_VER` 变量（不再使用 `DJAVA_VER`）
 - 统一标签格式与 build.sh 一致
 - 移除废弃的 `EXTAG` 变量

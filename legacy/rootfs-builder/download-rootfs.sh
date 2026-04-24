@@ -21,7 +21,7 @@ get_full_version() {
 
 download_rootfs() {
     ALPINE_VERSION=$1
-    FULL_VERSION=$(get_full_version $VERSION)
+    FULL_VERSION=$(get_full_version $ALPINE_VERSION)
     
     if [ -z "$FULL_VERSION" ]; then
         echo "⚠️  Unknown version: ${ALPINE_VERSION}"
@@ -59,8 +59,8 @@ echo "  Downloading Legacy Alpine Rootfs"
 echo "========================================="
 echo ""
 
-for VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
-    download_rootfs $VERSION || true
+for ALPINE_VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
+    download_rootfs $ALPINE_VERSION || true
 done
 
 echo ""

@@ -10,7 +10,7 @@ VERSIONS="3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8"
 SUCCESS=0
 FAILED=0
 
-for VERSION in $VERSIONS; do
+for ALPINE_VERSION in $VERSIONS; do
     DIR="$(dirname "$0")/${ALPINE_VERSION}"
     
     if [ -d "$DIR" ] && [ -f "${DIR}/build.sh" ]; then

@@ -93,7 +93,7 @@ Edge 版本        → 推送 edge + latest
 
 **实现**:
 ```bash
-IS_LATEST=$(is_latest_version "$VERSION")
+IS_LATEST=$(is_latest_version "$ALPINE_VERSION")
 smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"
 ```
 
@@ -136,7 +136,7 @@ docker tag ... && docker push ...
 
 docker build -t alpine:${ALPINE_VERSION} .
 
-IS_LATEST=$(is_latest_version "$VERSION")
+IS_LATEST=$(is_latest_version "$ALPINE_VERSION")
 smart_push "alpine" "${ALPINE_VERSION}" "${IS_LATEST}"
 cleanup_tags "alpine" "${ALPINE_VERSION}"
 ```
