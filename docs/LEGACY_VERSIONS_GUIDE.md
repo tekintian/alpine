@@ -97,22 +97,22 @@ CMD ["/bin/sh"]
 set -eu
 
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
-VERSION="3.5"
+ALPINE_VERSION="3.5"
 
-echo "==> Building Alpine ${VERSION} (Legacy)..."
+echo "==> Building Alpine ${ALPINE_VERSION} (Legacy)..."
 
 docker build -f "${WORK_DIR}/Dockerfile" \
-    -t tekintian/alpine:${VERSION} \
+    -t tekintian/alpine:${ALPINE_VERSION} \
     "${WORK_DIR}"
 
 echo "==> Pushing to registries..."
-docker push tekintian/alpine:${VERSION}
+docker push tekintian/alpine:${ALPINE_VERSION}
 
 # 可选：推送到其他仓库
-# docker tag tekintian/alpine:${VERSION} ghcr.io/tekintian/alpine:${VERSION}
-# docker push ghcr.io/tekintian/alpine:${VERSION}
+# docker tag tekintian/alpine:${ALPINE_VERSION} ghcr.io/tekintian/alpine:${ALPINE_VERSION}
+# docker push ghcr.io/tekintian/alpine:${ALPINE_VERSION}
 
-echo "==> Alpine ${VERSION} build complete!"
+echo "==> Alpine ${ALPINE_VERSION} build complete!"
 ```
 
 ---
@@ -189,24 +189,24 @@ mv 3.8 legacy/
 #!/bin/sh
 set -eu
 
-VERSION="${1:-3.5}"
+ALPINE_VERSION="${1:-3.5}"
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
 
 if [ ! -f "${WORK_DIR}/rootfs.tar.xz" ]; then
     echo "❌ Error: rootfs.tar.xz not found in ${WORK_DIR}"
-    echo "Please download from: https://dl-cdn.alpinelinux.org/alpine/v${VERSION}/releases/x86_64/alpine-minirootfs-${VERSION}.x-x86_64.tar.gz"
+    echo "Please download from: https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}/releases/x86_64/alpine-minirootfs-${ALPINE_VERSION}.x-x86_64.tar.gz"
     exit 1
 fi
 
-echo "==> Building Alpine ${VERSION} (Legacy)..."
+echo "==> Building Alpine ${ALPINE_VERSION} (Legacy)..."
 docker build -f "${WORK_DIR}/Dockerfile" \
-    -t tekintian/alpine:${VERSION} \
+    -t tekintian/alpine:${ALPINE_VERSION} \
     "${WORK_DIR}"
 
 echo "==> Testing..."
-docker run --rm tekintian/alpine:${VERSION} cat /etc/alpine-release
+docker run --rm tekintian/alpine:${ALPINE_VERSION} cat /etc/alpine-release
 
-echo "✅ Alpine ${VERSION} build complete!"
+echo "✅ Alpine ${ALPINE_VERSION} build complete!"
 ```
 
 ### 步骤 3: 创建批量构建脚本
@@ -224,22 +224,22 @@ echo ""
 VERSIONS="3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8"
 
 for VERSION in $VERSIONS; do
-    DIR="$(dirname "$0")/${VERSION}"
+    DIR="$(dirname "$0")/${ALPINE_VERSION}"
     
     if [ -d "$DIR" ]; then
         echo ""
-        echo "📦 Building Alpine ${VERSION}..."
+        echo "📦 Building Alpine ${ALPINE_VERSION}..."
         echo "-----------------------------------------"
         
         if [ -f "${DIR}/build.sh" ]; then
             cd "$DIR"
-            ./build.sh || echo "⚠️  Failed to build ${VERSION}, continuing..."
+            ./build.sh || echo "⚠️  Failed to build ${ALPINE_VERSION}, continuing..."
             cd - > /dev/null
         else
-            echo "⚠️  No build.sh found for ${VERSION}, skipping..."
+            echo "⚠️  No build.sh found for ${ALPINE_VERSION}, skipping..."
         fi
     else
-        echo "⚠️  Directory for ${VERSION} not found, skipping..."
+        echo "⚠️  Directory for ${ALPINE_VERSION} not found, skipping..."
     fi
 done
 
@@ -260,10 +260,10 @@ set -eu
 BASE_URL="https://dl-cdn.alpinelinux.org/alpine"
 
 download_rootfs() {
-    VERSION=$1
+    ALPINE_VERSION=$1
     ARCH=${2:-x86_64}
     
-    DIR="$(dirname "$0")/../${VERSION}"
+    DIR="$(dirname "$0")/../${ALPINE_VERSION}"
     mkdir -p "$DIR"
     
     # 确定版本号格式
@@ -283,27 +283,27 @@ download_rootfs() {
             ;;
     esac
     
-    URL="${BASE_URL}/v${VERSION}/releases/${ARCH}/alpine-minirootfs-${FULL_VERSION}-${ARCH}.tar.gz"
+    URL="${BASE_URL}/v${ALPINE_VERSION}/releases/${ARCH}/alpine-minirootfs-${FULL_VERSION}-${ARCH}.tar.gz"
     OUTPUT="${DIR}/rootfs.tar.xz"
     
     if [ -f "$OUTPUT" ]; then
-        echo "✅ ${VERSION}: rootfs already exists"
+        echo "✅ ${ALPINE_VERSION}: rootfs already exists"
         return 0
     fi
     
-    echo "📥 Downloading ${VERSION}..."
-    wget -O "/tmp/alpine-${VERSION}.tar.gz" "$URL" || {
-        echo "❌ Failed to download ${VERSION}"
+    echo "📥 Downloading ${ALPINE_VERSION}..."
+    wget -O "/tmp/alpine-${ALPINE_VERSION}.tar.gz" "$URL" || {
+        echo "❌ Failed to download ${ALPINE_VERSION}"
         return 1
     }
     
     # 转换为 xz 格式（压缩率更高）
-    gzip -d "/tmp/alpine-${VERSION}.tar.gz"
-    xz -c "/tmp/alpine-${VERSION}.tar" > "$OUTPUT"
-    rm "/tmp/alpine-${VERSION}.tar"
+    gzip -d "/tmp/alpine-${ALPINE_VERSION}.tar.gz"
+    xz -c "/tmp/alpine-${ALPINE_VERSION}.tar" > "$OUTPUT"
+    rm "/tmp/alpine-${ALPINE_VERSION}.tar"
     
     SIZE=$(du -h "$OUTPUT" | cut -f1)
-    echo "✅ ${VERSION}: Downloaded (${SIZE})"
+    echo "✅ ${ALPINE_VERSION}: Downloaded (${SIZE})"
 }
 
 # 下载所有版本
@@ -473,9 +473,9 @@ set -eu
 echo "Testing legacy Alpine versions..."
 
 for VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
-    echo -n "Testing ${VERSION}... "
+    echo -n "Testing ${ALPINE_VERSION}... "
     
-    if docker run --rm tekintian/alpine:${VERSION} cat /etc/alpine-release 2>/dev/null | grep -q "${VERSION}"; then
+    if docker run --rm tekintian/alpine:${ALPINE_VERSION} cat /etc/alpine-release 2>/dev/null | grep -q "${ALPINE_VERSION}"; then
         echo "✅"
     else
         echo "❌"

@@ -262,13 +262,13 @@ ARG ENVSUBST_VERSION="2.2.0"  # 改为新版本
 cd legacy
 
 for VERSION in 3.0 3.1 3.2 3.3 3.4 3.5 3.6 3.7 3.8; do
-    if [ -d "$VERSION" ] && [ -f "${VERSION}/rootfs.tar.xz" ]; then
+    if [ -d "$VERSION" ] && [ -f "${ALPINE_VERSION}/rootfs.tar.xz" ]; then
         echo ""
         echo "========================================="
-        echo "  Building Enhanced ${VERSION}"
+        echo "  Building Enhanced ${ALPINE_VERSION}"
         echo "========================================="
         
-        ./build-enhanced.sh "$VERSION" || echo "Failed: ${VERSION}"
+        ./build-enhanced.sh "$VERSION" || echo "Failed: ${ALPINE_VERSION}"
     fi
 done
 ```

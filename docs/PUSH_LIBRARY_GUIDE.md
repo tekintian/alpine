@@ -262,14 +262,14 @@ set -eu
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
 . "${WORK_DIR}/../../scripts/push-lib.sh"
 
-VERSION="3.5"
+ALPINE_VERSION="3.5"
 
 # 构建
-docker build -t tekintian/alpine:${VERSION} .
+docker build -t tekintian/alpine:${ALPINE_VERSION} .
 
 # Legacy 版本不是 latest
-smart_push "alpine" "${VERSION}" "false"
-cleanup_tags "alpine" "${VERSION}"
+smart_push "alpine" "${ALPINE_VERSION}" "false"
+cleanup_tags "alpine" "${ALPINE_VERSION}"
 ```
 
 ---
@@ -388,10 +388,10 @@ set -eu
 for VERSION in 3.18 3.19 3.20; do
     echo ""
     echo "========================================="
-    echo "  Building Alpine ${VERSION}"
+    echo "  Building Alpine ${ALPINE_VERSION}"
     echo "========================================="
     
-    ./build.sh "${VERSION}"
+    ./build.sh "${ALPINE_VERSION}"
 done
 
 # 构建 edge

@@ -59,7 +59,7 @@ docker build -t image:tag .
 
 ```bash
 docker build \
-  --build-arg VERSION=3.20 \
+  --build-arg ALPINE_VERSION=3.20 \
   --build-arg APK_MIRROR=mirrors.aliyun.com \
   --build-arg USE_LOCAL_RESOURCES=true \
   -t myimage .

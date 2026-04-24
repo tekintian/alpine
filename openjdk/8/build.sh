@@ -58,7 +58,7 @@ echo "========================================="
 # 构建镜像
 docker build -f "${WORK_DIR}/Dockerfile" \
     -t tekintian/alpine-openjdk:${ALPINE_VERSION}-${JDK_NAME} \
-    --build-arg VERSION="${ALPINE_VERSION}" \
+    --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg JDK_NAME="${JDK_NAME}" \
     --build-arg JAVA_HOME="${JAVA_HOME}" \

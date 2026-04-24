@@ -29,17 +29,17 @@ fi
 
 # 为每个版本创建 Dockerfile
 create_dockerfile() {
-    VERSION=$1
-    DIR="${LEGACY_DIR}/${VERSION}"
+    ALPINE_VERSION=$1
+    DIR="${LEGACY_DIR}/${ALPINE_VERSION}"
     
     cat > "${DIR}/Dockerfile" <<EOF
 FROM scratch
 LABEL maintainer="TekinTian <tekintian@gmail.com>" \\
       org.opencontainers.image.authors="tekintian <tekintian@gmail.com>" \\
       org.opencontainers.image.source="https://github.com/tekintian/alpine" \\
-      org.opencontainers.image.title="alpine ${VERSION} (Legacy)" \\
-      org.opencontainers.image.description="Alpine Linux ${VERSION} - Legacy version for compatibility" \\
-      org.opencontainers.image.version="${VERSION}" \\
+      org.opencontainers.image.title="alpine ${ALPINE_VERSION} (Legacy)" \\
+      org.opencontainers.image.description="Alpine Linux ${ALPINE_VERSION} - Legacy version for compatibility" \\
+      org.opencontainers.image.version="${ALPINE_VERSION}" \\
       org.opencontainers.image.licenses="MIT"
 
 ADD rootfs.tar.xz /
@@ -47,43 +47,43 @@ ADD rootfs.tar.xz /
 CMD ["/bin/sh"]
 EOF
     
-    echo "  ✅ Created ${VERSION}/Dockerfile"
+    echo "  ✅ Created ${ALPINE_VERSION}/Dockerfile"
 }
 
 # 为每个版本创建 build.sh
 create_build_script() {
-    VERSION=$1
-    DIR="${LEGACY_DIR}/${VERSION}"
+    ALPINE_VERSION=$1
+    DIR="${LEGACY_DIR}/${ALPINE_VERSION}"
     
     cat > "${DIR}/build.sh" <<'EOF'
 #!/bin/sh
 set -eu
 
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
-VERSION=$(basename "$WORK_DIR")
+ALPINE_VERSION=$(basename "$WORK_DIR")
 
 if [ ! -f "${WORK_DIR}/rootfs.tar.xz" ]; then
     echo "❌ Error: rootfs.tar.xz not found"
     echo "Please download from:"
-    echo "  https://dl-cdn.alpinelinux.org/alpine/v${VERSION}/releases/x86_64/"
+    echo "  https://dl-cdn.alpinelinux.org/alpine/v${ALPINE_VERSION}/releases/x86_64/"
     exit 1
 fi
 
-echo "==> Building Alpine ${VERSION} (Legacy)..."
+echo "==> Building Alpine ${ALPINE_VERSION} (Legacy)..."
 docker build -f "${WORK_DIR}/Dockerfile" \
-    -t tekintian/alpine:${VERSION} \
+    -t tekintian/alpine:${ALPINE_VERSION} \
     "${WORK_DIR}"
 
 echo "==> Testing..."
-if docker run --rm tekintian/alpine:${VERSION} cat /etc/alpine-release 2>/dev/null; then
-    echo "✅ Alpine ${VERSION} build complete!"
+if docker run --rm tekintian/alpine:${ALPINE_VERSION} cat /etc/alpine-release 2>/dev/null; then
+    echo "✅ Alpine ${ALPINE_VERSION} build complete!"
 else
     echo "⚠️  Build completed but test failed (expected for very old versions)"
 fi
 EOF
     
     chmod +x "${DIR}/build.sh"
-    echo "  ✅ Created ${VERSION}/build.sh"
+    echo "  ✅ Created ${ALPINE_VERSION}/build.sh"
 }
 
 # 创建所有版本的 Dockerfile 和 build.sh
@@ -96,7 +96,7 @@ done
 
 # 为 3.7 和 3.8 也创建 build.sh（它们已有 Dockerfile）
 for VERSION in 3.7 3.8; do
-    if [ -d "${LEGACY_DIR}/${VERSION}" ]; then
+    if [ -d "${LEGACY_DIR}/${ALPINE_VERSION}" ]; then
         create_build_script $VERSION
     fi
 done
@@ -118,23 +118,23 @@ SUCCESS=0
 FAILED=0
 
 for VERSION in $VERSIONS; do
-    DIR="$(dirname "$0")/${VERSION}"
+    DIR="$(dirname "$0")/${ALPINE_VERSION}"
     
     if [ -d "$DIR" ] && [ -f "${DIR}/build.sh" ]; then
         echo ""
-        echo "📦 Building Alpine ${VERSION}..."
+        echo "📦 Building Alpine ${ALPINE_VERSION}..."
         echo "-----------------------------------------"
         
         cd "$DIR"
         if ./build.sh; then
             SUCCESS=$((SUCCESS + 1))
         else
-            echo "⚠️  Failed to build ${VERSION}, continuing..."
+            echo "⚠️  Failed to build ${ALPINE_VERSION}, continuing..."
             FAILED=$((FAILED + 1))
         fi
         cd - > /dev/null
     else
-        echo "⚠️  Skipping ${VERSION} (not found or no build.sh)"
+        echo "⚠️  Skipping ${ALPINE_VERSION} (not found or no build.sh)"
         FAILED=$((FAILED + 1))
     fi
 done
@@ -177,36 +177,36 @@ get_full_version() {
 }
 
 download_rootfs() {
-    VERSION=$1
+    ALPINE_VERSION=$1
     FULL_VERSION=$(get_full_version $VERSION)
     
     if [ -z "$FULL_VERSION" ]; then
-        echo "⚠️  Unknown version: ${VERSION}"
+        echo "⚠️  Unknown version: ${ALPINE_VERSION}"
         return 1
     fi
     
-    DIR="$(dirname "$0")/../${VERSION}"
+    DIR="$(dirname "$0")/../${ALPINE_VERSION}"
     mkdir -p "$DIR"
     
     OUTPUT="${DIR}/rootfs.tar.xz"
     
     if [ -f "$OUTPUT" ]; then
-        echo "✅ ${VERSION}: Already exists"
+        echo "✅ ${ALPINE_VERSION}: Already exists"
         return 0
     fi
     
-    URL="${BASE_URL}/v${VERSION}/releases/x86_64/alpine-minirootfs-${FULL_VERSION}-x86_64.tar.gz"
+    URL="${BASE_URL}/v${ALPINE_VERSION}/releases/x86_64/alpine-minirootfs-${FULL_VERSION}-x86_64.tar.gz"
     
-    echo "📥 Downloading ${VERSION}..."
-    if wget -q -O "/tmp/alpine-${VERSION}.tar.gz" "$URL"; then
-        gzip -d "/tmp/alpine-${VERSION}.tar.gz"
-        xz -c "/tmp/alpine-${VERSION}.tar" > "$OUTPUT"
-        rm "/tmp/alpine-${VERSION}.tar"
+    echo "📥 Downloading ${ALPINE_VERSION}..."
+    if wget -q -O "/tmp/alpine-${ALPINE_VERSION}.tar.gz" "$URL"; then
+        gzip -d "/tmp/alpine-${ALPINE_VERSION}.tar.gz"
+        xz -c "/tmp/alpine-${ALPINE_VERSION}.tar" > "$OUTPUT"
+        rm "/tmp/alpine-${ALPINE_VERSION}.tar"
         
         SIZE=$(du -h "$OUTPUT" | cut -f1)
-        echo "✅ ${VERSION}: Downloaded (${SIZE})"
+        echo "✅ ${ALPINE_VERSION}: Downloaded (${SIZE})"
     else
-        echo "❌ ${VERSION}: Download failed"
+        echo "❌ ${ALPINE_VERSION}: Download failed"
         return 1
     fi
 }

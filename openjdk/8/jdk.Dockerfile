@@ -1,7 +1,7 @@
-ARG VERSION=latest
-FROM alpine:${VERSION} AS alpine
+ARG ALPINE_VERSION=latest
+FROM alpine:${ALPINE_VERSION} AS alpine
 
-ARG VERSION="latest" \
+ARG ALPINE_VERSION="latest" \
     SRC_URL="http://docker.lan.yunnan.ws" \
     BUILD_DATE="2022-11-28T19:54:36" \
     JDK_NAME="openjdk8-jre-base" \
@@ -11,7 +11,7 @@ ARG VERSION="latest" \
 LABEL maintainer="TekinTian tekintian@gmail.com" \
       name="openjdk" \
       version="${JDK_NAME}" \
-      description="${JDK_NAME} with Alpine ${VERSION} linux Docker images" \
+      description="${JDK_NAME} with Alpine ${ALPINE_VERSION} linux Docker images" \
       url="http://ai.tekin.cn" \
       build.date="$BUILD_DATE" \
       repo.url="https://hub.docker.com/r/tekintian/alpine-openjdk"
@@ -33,7 +33,7 @@ RUN set -eux; \
 	cd /tmp/ ;\
 	\
 	# alpine 3.3中没有tini
-	if [ "${VERSION}" = "3.3" ]; then \
+	if [ "${ALPINE_VERSION}" = "3.3" ]; then \
 	  apk add --no-cache libintl ${JDK_NAME} su-exec bash ;\
 	else \
 	  apk add --no-cache libintl ${JDK_NAME} tini su-exec bash ;\
