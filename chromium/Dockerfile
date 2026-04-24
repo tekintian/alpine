@@ -103,6 +103,7 @@ WORKDIR /usr/src/app
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD chromium-browser --headless --disable-gpu --dump-dom about:blank > /dev/null 2>&1 || exit 1
 
-# 默认以无头模式运行
-ENTRYPOINT ["chromium-browser", "--headless", "--disable-gpu", "--disable-software-rasterizer", "--disable-dev-shm-usage"]
-CMD ["about:blank"]
+# 默认启动交互式 shell（方便调试和使用）
+# 如需运行 Chromium，请显式指定命令或使用 --entrypoint
+ENTRYPOINT ["/bin/sh"]
+CMD []

@@ -20,20 +20,44 @@
 
 ## 🚀 快速开始
 
-### 基本用法
+### 模式 1: 交互式 Shell（默认）
 
 ```bash
-# 交互式 shell
+# 进入容器进行调试或手动操作
 docker run -it tekintian/alpine:3.20-chromium sh
 ```
 
+**适用场景**:
+- 调试和测试
+- 手动执行 Chromium 命令
+- 安装额外软件包
+- 探索容器环境
+
 ---
 
-### 网页截图
+### 模式 2: Chromium 命令行工具
+
+```bash
+# 使用 --entrypoint 直接运行 Chromium
+docker run --rm \
+  --entrypoint chromium-browser \
+  tekintian/alpine:3.20-chromium \
+  --headless --disable-gpu --dump-dom https://example.com
+```
+
+**适用场景**:
+- 快速执行 Chromium 命令
+- 脚本自动化
+- CI/CD 流水线
+
+---
+
+### 模式 3: 网页截图
 
 ```bash
 # 截取网页截图
 docker run --rm -v $(pwd):/work \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --screenshot=/work/example.png \
   https://example.com
@@ -45,11 +69,12 @@ docker run --rm -v $(pwd):/work \
 
 ---
 
-### PDF 生成
+### 模式 4: PDF 生成
 
 ```bash
 # 生成 PDF
 docker run --rm -v $(pwd):/work \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --print-to-pdf=/work/example.pdf \
   https://example.com
@@ -61,11 +86,12 @@ docker run --rm -v $(pwd):/work \
 
 ---
 
-### DOM 导出
+### 模式 5: DOM 导出
 
 ```bash
 # 导出页面 DOM
 docker run --rm \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --dump-dom \
   https://example.com
@@ -74,6 +100,44 @@ docker run --rm \
 ---
 
 ## 💡 使用场景
+
+### 重要提示：权限配置
+
+Chromium 在容器中运行可能需要额外的权限配置。根据使用场景选择合适的选项：
+
+**基础权限（推荐）**:
+```bash
+docker run --rm \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
+  tekintian/alpine:3.20-chromium \
+  --headless --disable-gpu --dump-dom https://example.com
+```
+
+**完整权限（调试用）**:
+```bash
+docker run --rm -it \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
+  --shm-size=2g \
+  --entrypoint sh \
+  tekintian/alpine:3.20-chromium
+```
+
+**最小权限（生产环境）**:
+```bash
+docker run --rm \
+  --security-opt no-new-privileges \
+  --cap-drop ALL \
+  --cap-add SYS_PTRACE \
+  --shm-size=1g \
+  --entrypoint chromium-browser \
+  tekintian/alpine:3.20-chromium \
+  --headless --disable-gpu --no-sandbox --dump-dom https://example.com
+```
+
+---
 
 ### 场景 1: 批量截图
 
@@ -90,6 +154,9 @@ for url in "${URLS[@]}"; do
   filename=$(echo $url | sed 's|https\?://||' | sed 's|/|_|g')
   
   docker run --rm -v $(pwd):/work \
+    --cap-add SYS_PTRACE \
+    --shm-size=2g \
+    --entrypoint chromium-browser \
     tekintian/alpine:3.20-chromium \
     --screenshot=/work/${filename}.png \
     $url
@@ -113,7 +180,7 @@ done
 
 **Dockerfile**:
 ```dockerfile
-FROM tekintian/alpine:3.20-chium
+FROM tekintian/alpine:3.20-chromium
 
 USER root
 RUN apk add --no-cache nodejs npm
@@ -155,7 +222,11 @@ const puppeteer = require('puppeteer');
 **构建和运行**:
 ```bash
 docker build -t my-puppeteer-app .
-docker run --rm -v $(pwd):/usr/src/app my-puppeteer-app
+docker run --rm \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  -v $(pwd):/usr/src/app \
+  my-puppeteer-app
 ```
 
 ---
@@ -165,6 +236,9 @@ docker run --rm -v $(pwd):/usr/src/app my-puppeteer-app
 ```bash
 # 生成报告 PDF
 docker run --rm -v $(pwd):/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --print-to-pdf=/work/report.pdf \
   --paper-width=8.5 \
@@ -183,6 +257,9 @@ docker run --rm -v $(pwd):/work \
 ```bash
 # 运行测试脚本
 docker run --rm -v $(pwd)/tests:/tests \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   sh -c '
     chromium-browser \
@@ -205,8 +282,12 @@ services:
   screenshot-service:
     image: tekintian/alpine:3.20-chromium
     container_name: screenshot-service
+    cap_add:
+      - SYS_PTRACE
+    shm_size: '2g'
     volumes:
       - ./screenshots:/work
+    entrypoint: chromium-browser
     command: >
       --screenshot=/work/test.png
       https://example.com
@@ -221,6 +302,9 @@ services:
 
 ```bash
 docker run --rm -v $(pwd):/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --window-size=1920,1080 \
   --screenshot=/work/fullhd.png \
@@ -233,6 +317,9 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --timeout=30000 \
   --screenshot=/work/wait.png \
@@ -245,6 +332,9 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --disable-javascript \
   --screenshot=/work/nojs.png \
@@ -257,6 +347,9 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --window-size=375,667 \
   --user-agent="Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X)" \
@@ -270,6 +363,9 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --enable-logging \
   --v=1 \
@@ -364,37 +460,42 @@ cd chromium
 Chromium 需要足够的共享内存，建议：
 
 ```bash
-# 增加共享内存
-docker run --shm-size=2g \
+# 增加共享内存（推荐）
+docker run --rm \
+  --shm-size=2g \
+  --cap-add SYS_PTRACE \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --screenshot=/work/out.png \
   https://example.com
 ```
 
-或使用 `--disable-dev-shm-usage`（已默认启用）。
+或使用 `--disable-dev-shm-usage` 参数（已在示例中包含）。
 
 ---
 
 ### 2. 沙箱安全
 
-生产环境建议保持沙箱启用：
+生产环境建议保持沙箱启用，但需要适当的权限配置：
 
 ```bash
-# ❌ 不安全
-chromium-browser --no-sandbox
-
-# ✅ 安全（默认）
-chromium-browser
+# ✅ 推荐：使用 SYS_PTRACE 功能
+docker run --rm \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
+  tekintian/alpine:3.20-chromium \
+  --headless --disable-gpu --dump-dom https://example.com
 ```
 
 如需禁用沙箱（不推荐），确保容器隔离：
 
 ```bash
-docker run --security-opt=no-new-privileges \
+docker run --rm \
+  --security-opt no-new-privileges \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
-  --no-sandbox \
-  --screenshot=/work/out.png \
-  https://example.com
+  --headless --disable-gpu --no-sandbox --dump-dom https://example.com
 ```
 
 ---
@@ -404,10 +505,13 @@ docker run --security-opt=no-new-privileges \
 Chromium 可能消耗较多内存，建议限制：
 
 ```bash
-docker run --memory=1g --memory-swap=1g \
+docker run --rm \
+  --memory=1g --memory-swap=1g \
+  --cap-add SYS_PTRACE \
+  --shm-size=1g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
-  --screenshot=/work/out.png \
-  https://example.com
+  --headless --disable-gpu --single-process --dump-dom https://example.com
 ```
 
 ---
@@ -424,6 +528,16 @@ RUN apk add --no-cache font-wqy-zenhei  # 中文字体
 USER chrome
 ```
 
+**使用自定义字体**:
+```bash
+docker run --rm -v $(pwd)/fonts:/usr/share/fonts/custom \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
+  tekintian/alpine:3.20-chromium \
+  --headless --disable-gpu --dump-dom https://example.com
+```
+
 ---
 
 ### 5. 网络访问
@@ -433,14 +547,51 @@ USER chrome
 ```bash
 docker run --rm \
   --dns 8.8.8.8 \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
-  --screenshot=/work/out.png \
-  https://example.com
+  --headless --disable-gpu --dump-dom https://example.com
 ```
 
 ---
 
 ## 🐛 故障排查
+
+### 问题 0: 命名空间权限错误
+
+**错误信息**:
+```
+Failed to move to new namespace: PID namespaces supported, Network namespace supported, but failed: errno = Operation not permitted
+```
+
+**原因**: Chromium 需要额外的内核权限来创建命名空间
+
+**解决**:
+```bash
+# 方法 1: 添加必要的功能（推荐）
+docker run --rm \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
+  tekintian/alpine:3.20-chromium \
+  --headless --disable-gpu --dump-dom https://example.com
+
+# 方法 2: 使用完整权限（调试用）
+docker run --rm -it \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
+  --entrypoint sh \
+  tekintian/alpine:3.20-chromium
+
+# 方法 3: 禁用沙箱（不推荐，仅用于测试）
+docker run --rm \
+  --entrypoint chromium-browser \
+  tekintian/alpine:3.20-chromium \
+  --headless --disable-gpu --no-sandbox --dump-dom https://example.com
+```
+
+---
 
 ### 问题 1: 截图空白
 
@@ -449,6 +600,9 @@ docker run --rm \
 **解决**:
 ```bash
 docker run --rm -v $(pwd):/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --timeout=60000 \
   --screenshot=/work/out.png \
@@ -465,6 +619,9 @@ docker run --rm -v $(pwd):/work \
 ```bash
 # 限制内存
 docker run --memory=2g \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --single-process \
   --screenshot=/work/out.png \
@@ -482,6 +639,9 @@ docker run --memory=2g \
 # 确保挂载目录可写
 chmod 777 ./work
 docker run --rm -v $(pwd)/work:/work \
+  --cap-add SYS_PTRACE \
+  --shm-size=2g \
+  --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --screenshot=/work/out.png \
   https://example.com

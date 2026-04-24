@@ -39,7 +39,7 @@ echo "✅ Build complete: tekintian/alpine:${ALPINE_VERSION}-chromium"
 # 测试
 echo ""
 echo "🧪 Testing Chromium..."
-if docker run --rm tekintian/alpine:${ALPINE_VERSION}-chromium sh -c 'which chromium-browser' 2>/dev/null; then
+if docker run --rm --entrypoint sh tekintian/alpine:${ALPINE_VERSION}-chromium -c 'which chromium-browser' 2>/dev/null; then
     echo "✅ Chromium is available!"
 else
     echo "❌ Chromium test failed"
@@ -49,7 +49,7 @@ fi
 # 测试无头模式
 echo ""
 echo "🧪 Testing headless mode..."
-if docker run --rm tekintian/alpine:${ALPINE_VERSION}-chromium sh -c 'chromium-browser --headless --disable-gpu --dump-dom about:blank' 2>/dev/null | grep -q "<html>"; then
+if docker run --rm --security-opt seccomp=unconfined --cap-add SYS_ADMIN --shm-size=2g --entrypoint chromium-browser tekintian/alpine:${ALPINE_VERSION}-chromium --headless --disable-gpu --dump-dom about:blank 2>&1 | grep -q "<html>"; then
     echo "✅ Headless mode works!"
 else
     echo "⚠️  Headless mode test skipped (may require more resources)"
@@ -68,11 +68,20 @@ echo "  ✅ Chromium build complete!"
 echo "========================================="
 echo ""
 echo "💡 Usage Examples:"
+echo "  # Interactive shell (default)"
+echo "  docker run -it tekintian/alpine:${ALPINE_VERSION}-chromium sh"
+echo ""
 echo "  # Screenshot"
-echo "  docker run --rm -v \$(pwd):/work tekintian/alpine:${ALPINE_VERSION}-chromium \\"
+echo "  docker run --rm -v \$(pwd):/work \\"
+echo "    --cap-add SYS_PTRACE --shm-size=2g \\"
+echo "    --entrypoint chromium-browser \\"
+echo "    tekintian/alpine:${ALPINE_VERSION}-chromium \\"
 echo "    --screenshot=/work/example.png https://example.com"
 echo ""
 echo "  # PDF generation"
-echo "  docker run --rm -v \$(pwd):/work tekintian/alpine:${ALPINE_VERSION}-chromium \\"
+echo "  docker run --rm -v \$(pwd):/work \\"
+echo "    --cap-add SYS_PTRACE --shm-size=2g \\"
+echo "    --entrypoint chromium-browser \\"
+echo "    tekintian/alpine:${ALPINE_VERSION}-chromium \\"
 echo "    --print-to-pdf=/work/example.pdf https://example.com"
 echo ""
