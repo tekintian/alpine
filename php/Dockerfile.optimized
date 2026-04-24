@@ -1,0 +1,374 @@
+# syntax=docker/dockerfile:1
+#
+# Alpine PHP - Multi-stage Build with Modular Extensions
+# Supports PHP 7.x and 8.x with Alpine Linux
+#
+# Base Image: ghcr.io/tekintian/alpine:{VERSION}-tse
+#   - Includes: envsubst, timezone (Asia/Shanghai), tini, su-exec
+#   - Source: https://github.com/tekintian/alpine
+#
+# Usage:
+#   ./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,swoole"
+#
+
+ARG ALPINE_VERSION=3.18
+# 使用项目定制的 Alpine 基础镜像（包含 envsubst、时区优化、tini、su-exec）
+# 基础镜像特性：
+#   - envsubst: 环境变量替换工具
+#   - 时区优化: Asia/Shanghai (PRC)
+#   - tini: PID 1 管理器，正确处理信号
+#   - su-exec: 用户权限切换
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse AS base
+
+# ==================== OCI 元数据标签 ====================
+ARG PHP_VERSION 
+ARG BUILD_DATE
+
+LABEL maintainer="TekinTian <tekintian@gmail.com>" \
+      name="alpine-php" \
+      version="${PHP_VERSION}" \
+      org.opencontainers.image.authors="TekinTian <tekintian@gmail.com>" \
+      org.opencontainers.image.source="https://github.com/tekintian/alpine-php" \
+      org.opencontainers.image.url="https://ai.tekin.cn/" \
+      org.opencontainers.image.documentation="https://github.com/tekintian/alpine/tree/main/php" \
+      org.opencontainers.image.title="alpine-php:${PHP_VERSION} (PHP ${PHP_VERSION} FPM with Alpine ${ALPINE_VERSION})" \
+      org.opencontainers.image.description="PHP ${PHP_VERSION} FPM 运行环境，基于 Alpine ${ALPINE_VERSION}，集成常用扩展（Redis, MongoDB, Swoole等），支持模块化扩展选择。轻量级、安全、高性能的 PHP 容器镜像，适用于 Laravel, WordPress, API 服务等应用场景。构建时间 ${BUILD_DATE}。" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${PHP_VERSION}" \
+      org.opencontainers.image.vendor="tekintian" \
+      org.opencontainers.image.base.name="ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse" \
+      org.opencontainers.image.keywords="php,fpm,alpine,redis,mongodb,swoole,laravel,wordpress,api,web,轻量级,安全,Docker,多架构"
+
+# 设置基础环境变量
+ENV PHP_INI_DIR=/usr/local/etc/php \
+    PHP_WORK_DIR=/var/www/html \
+    PHP_LOG_DIR=/var/log/php \
+    AUTO_FPMCONF=Y \
+    PHP_SCENE=IO \
+    FPMCONF_PM=dynamic \
+    FPMCONF_PM__MAX_CHILDREN=16 \
+    FPMCONF_PM__START_SERVERS=4 \
+    FPMCONF_PM__MIN_SPARE_SERVERS=2 \
+    FPMCONF_PM__MAX_SPARE_SERVERS=6
+
+# 创建 www-data 用户和必要目录
+RUN set -eux; \
+    addgroup -g 82 -S www-data; \
+    adduser -u 82 -D -S -G www-data www-data; \
+    for path in \
+        $PHP_INI_DIR/conf.d \
+        ${PHP_WORK_DIR} \
+        ${PHP_LOG_DIR} \
+        /var/www \
+        /opt \
+    ; do \
+        mkdir -p ${path}; \
+        chown -R www-data:www-data ${path}; \
+        case ${path} in *log*) chmod 0777 ${path};; *) chmod 0755 ${path};; esac; \
+    done
+
+# ==================== 编译阶段 ====================
+FROM base AS builder
+
+ARG PHP_VERSION="8.2.15" \
+    RELEASE_URL \
+    APK_MIRROR \
+    GITHUB_MIRROR \
+    TAR_SHA256
+
+ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c" \
+    PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64" \
+    PHP_CPPFLAGS="$PHP_CFLAGS" \
+    PHP_LDFLAGS="-Wl,-O1 -pie"
+
+# 配置镜像源并安装依赖
+RUN set -eux; \
+    if [ -n "${APK_MIRROR}" ]; then \
+        sed -r -i "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi; \
+    apk update; \
+    # 安装运行时依赖（基础镜像已包含 tini）
+    apk add --no-cache \
+        ca-certificates curl tar xz openssl \
+        freetype libpng libjpeg libjpeg-turbo libwebp libxpm \
+        libpq libzip yaml librdkafka gnu-libiconv libffi c-ares libstdc++ \
+    ; \
+    # 安装编译时依赖
+    apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        argon2-dev coreutils curl-dev gnu-libiconv-dev libsodium-dev \
+        libxml2-dev linux-headers oniguruma-dev openssl-dev readline-dev \
+        sqlite-dev gnupg freetype-dev libpng-dev jpeg-dev libjpeg-turbo-dev \
+        libwebp-dev libxpm-dev postgresql-dev postgresql-client heimdal-dev \
+        cyrus-sasl-dev yaml-dev pcre-dev gettext-dev libtool rabbitmq-c-dev \
+        libmcrypt-dev libzip-dev librdkafka-dev libffi-dev c-ares-dev nghttp2-dev \
+    ;
+
+# 下载并编译 PHP
+RUN set -eux; \
+    mkdir -p /usr/src; \
+    cd /usr/src; \
+    curl -fsSL -o php.tar.xz "${RELEASE_URL:-https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz}"; \
+    \
+    if [ -n "$TAR_SHA256" ]; then \
+        echo "$TAR_SHA256 *php.tar.xz" | sha256sum -c -; \
+    fi; \
+    \
+    docker-php-source extract; \
+    cd /usr/src/php; \
+    gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)"; \
+    export CFLAGS="$PHP_CFLAGS" CPPFLAGS="$PHP_CPPFLAGS" LDFLAGS="$PHP_LDFLAGS"; \
+    ./configure \
+        --build="$gnuArch" \
+        --with-config-file-path="$PHP_INI_DIR" \
+        --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" \
+        --enable-bcmath \
+        --enable-option-checking=fatal \
+        --with-mhash \
+        --with-pic \
+        --enable-ftp \
+        --enable-mbstring \
+        --enable-mysqlnd \
+        --with-password-argon2 \
+        --with-sodium=shared \
+        --with-pdo-sqlite=/usr \
+        --with-sqlite3=/usr \
+        --with-curl \
+        --with-iconv=/usr \
+        --with-openssl \
+        --with-readline \
+        --with-zlib \
+        --disable-phpdbg \
+        --with-pear \
+        --disable-cgi \
+        --enable-fpm \
+        --with-fpm-user=www-data \
+        --with-fpm-group=www-data \
+        --with-pdo-pgsql=shared \
+        --with-pgsql=shared \
+        --with-mysqli=mysqlnd \
+        --with-pdo-mysql=mysqlnd \
+        --enable-exif \
+        --enable-pcntl \
+        --enable-opcache \
+        --enable-sockets \
+        --enable-soap \
+        --enable-gd \
+        --with-freetype \
+        --with-jpeg \
+        --with-webp \
+        --with-xpm \
+        --with-zip \
+        --with-gettext \
+        --enable-calendar \
+        --with-ffi \
+    ; \
+    make -j "$(nproc)"; \
+    find -type f -name '*.a' -delete; \
+    make install; \
+    find /usr/local -type f -perm '/0111' -exec strip --strip-all '{}' + || true; \
+    make clean; \
+    cp -v php.ini-* "$PHP_INI_DIR/"
+
+# 安装 PECL 扩展
+ARG PHP_EXTS="redis mongodb yaml msgpack amqp rdkafka swoole igbinary protobuf seaslog zip ds yaconf"
+
+RUN set -eux; \
+    pecl channel-update pecl.php.net; \
+    \
+    # 核心扩展（总是安装）
+    pecl install redis && docker-php-ext-enable redis; \
+    pecl install mongodb && docker-php-ext-enable mongodb; \
+    pecl install yaml && docker-php-ext-enable yaml; \
+    pecl install msgpack && docker-php-ext-enable msgpack; \
+    pecl install igbinary && docker-php-ext-enable igbinary; \
+    \
+    # 条件扩展
+    if echo "${PHP_EXTS}" | grep -qw "amqp"; then \
+        pecl install amqp && docker-php-ext-enable amqp; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "rdkafka"; then \
+        pecl install rdkafka && docker-php-ext-enable rdkafka; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "swoole"; then \
+        SWOOLE_VER=$(echo "${PHP_VERSION}" | grep -q "^7\." && echo "4.8.13" || echo "5.0.2"); \
+        pecl install swoole-${SWOOLE_VER} && docker-php-ext-enable swoole; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "protobuf"; then \
+        pecl install protobuf && docker-php-ext-enable protobuf; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "seaslog"; then \
+        pecl install seaslog && docker-php-ext-enable seaslog; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "zip"; then \
+        pecl install zip && docker-php-ext-enable zip; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "ds"; then \
+        pecl install ds && docker-php-ext-enable ds; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "yaconf"; then \
+        pecl install yaconf && docker-php-ext-enable yaconf; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "json_post"; then \
+        pecl install json_post && docker-php-ext-enable json_post; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "yar"; then \
+        if ! echo "${PHP_VERSION}" | grep -q "^8\.2\."; then \
+            pecl install yar && docker-php-ext-enable yar; \
+        fi; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "mcrypt"; then \
+        if ! echo "${PHP_VERSION}" | grep -q "^8\.2\."; then \
+            pecl install mcrypt && docker-php-ext-enable mcrypt; \
+        fi; \
+    fi; \
+    \
+    # 启用内置扩展
+    docker-php-ext-enable sodium pdo_pgsql pgsql opcache; \
+    \
+    # 清理 PECL 缓存
+    rm -rf /tmp/pear ~/.pearrc
+
+# 清理构建依赖和临时文件
+RUN apk del --no-network .build-deps && \
+    rm -rf /var/cache/apk/* /tmp/* /usr/src/* && \
+    find /usr -name "*.tar.xz" -delete 2>/dev/null || true && \
+    find /usr -name "*.gz" -delete 2>/dev/null || true
+
+# ==================== 运行时阶段 ====================
+FROM base AS runtime
+
+ARG PHP_VERSION \
+    BUILD_DATE \
+    ALPINE_VERSION
+
+# 继承 base 阶段的 OCI 标签，并添加构建信息
+LABEL org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.revision="latest" \
+      build.date="${BUILD_DATE}"
+
+# 从 builder 复制 PHP 和扩展
+COPY --from=builder /usr/local /usr/local
+COPY --from=builder /usr/lib /usr/lib
+
+# 复制工具脚本
+COPY php-fpm-bin/docker-php-entrypoint /usr/local/bin/
+COPY php-fpm-bin/docker-php-ext-* /usr/local/bin/
+COPY php-fpm-bin/docker-php-source /usr/local/bin/
+
+# 确保执行权限（防止本地文件权限丢失）
+RUN chmod +x /usr/local/bin/docker-php-*
+
+# 复制配置模板（使用 envsubst v2.2.0 进行条件变量替换）
+COPY templates/*.template /usr/local/etc/templates/
+
+# 生成 PHP-FPM 配置
+RUN set -eux; \
+    cd /usr/local/etc; \
+    if [ -d php-fpm.d ]; then \
+        sed 's!=NONE/!=!g' php-fpm.conf.default | tee php-fpm.conf > /dev/null; \
+        cp php-fpm.d/www.conf.default php-fpm.d/www.conf; \
+    else \
+        mkdir php-fpm.d; \
+        cp php-fpm.conf.default php-fpm.d/www.conf; \
+        { echo '[global]'; echo 'include=etc/php-fpm.d/*.conf'; } | tee php-fpm.conf; \
+    fi; \
+    { \
+        echo '[global]'; \
+        echo 'error_log = /proc/self/fd/2'; \
+        echo '; https://github.com/docker-library/php/pull/725#issuecomment-443540114'; \
+        echo 'log_limit = 8192'; \
+        echo; \
+        echo '[www]'; \
+        echo '; if we send this to /proc/self/fd/1, it never appears'; \
+        echo 'access.log = /proc/self/fd/2'; \
+        echo; \
+        echo 'clear_env = no'; \
+        echo; \
+        echo '; Ensure worker stdout and stderr are sent to the main error log.'; \
+        echo 'catch_workers_output = yes'; \
+        echo 'decorate_workers_output = no'; \
+    } | tee php-fpm.d/docker.conf; \
+    { \
+        echo '[global]'; \
+        echo 'daemonize = no'; \
+        echo; \
+        echo '[www]'; \
+        echo 'listen = 9000'; \
+    } | tee php-fpm.d/zz-docker.conf
+
+# 生成 php.ini 配置
+RUN set -eux; \
+    cp /usr/local/etc/php/php.ini-development /usr/local/etc/php/php.ini; \
+    sed -i \
+        -e "s#upload_max_filesize = 2M#upload_max_filesize = 200M#g" \
+        -e "s#error_reporting = E_ALL#error_reporting = E_ALL \& ~E_NOTICE#g" \
+        -e "s#;date.timezone =#date.timezone = PRC#g" \
+        -e "s#post_max_size = .*#post_max_size = 200M#g" \
+        -e "s#max_execution_time = .*#max_execution_time = 1200#g" \
+        -e "s#max_input_time = .*#max_input_time = 120#g" \
+        /usr/local/etc/php/php.ini
+
+# 生成 SeasLog 配置（如果已安装）
+RUN if [ -f /usr/local/lib/php/extensions/*/seaslog.so ]; then \
+        EXT_DIR=$(php -r 'echo ini_get("extension_dir");'); \
+        echo '[SeasLog]' > ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'extension = seaslog.so' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.default_basepath = "/var/log/php"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.default_logger = "default"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.default_datetime_format = "Y-m-d H:i:s"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.default_template = "%T | %L | %P | %Q | %t | %M"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.disting_folder = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.disting_type = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.disting_by_hour = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.use_buffer = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.buffer_size = 100' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.buffer_disabled_in_cli = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.level = 8' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.recall_depth = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_notice = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_warning = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_error = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_exception = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.appender = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.appender_retry = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.remote_host = "127.0.0.1"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.remote_port = 514' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.remote_timeout = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trim_wrap = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.throw_exception = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.ignore_warning = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_performance = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_performance_sample_rate = 10' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_performance_start_depth = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_performance_max_depth = 5' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_performance_max_functions_per_depth = 5' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_performance_min_wall_time = 1000' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+        echo 'seaslog.trace_performance_min_function_wall_time = 10' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
+    fi
+
+# 生成 Yaconf 配置（如果已安装）
+RUN if [ -f /usr/local/lib/php/extensions/*/yaconf.so ]; then \
+        YACONF_DIR="/opt/yaconf"; \
+        mkdir -p ${YACONF_DIR}; \
+        chown -R www-data:www-data ${YACONF_DIR}; \
+        echo '[yaconf]' > ${PHP_INI_DIR}/conf.d/yaconf.ini; \
+        echo 'extension=yaconf.so' >> ${PHP_INI_DIR}/conf.d/yaconf.ini; \
+        echo "yaconf.directory=${YACONF_DIR}" >> ${PHP_INI_DIR}/conf.d/yaconf.ini; \
+    fi
+
+# 设置权限和健康检查
+RUN chown -R www-data:www-data ${PHP_WORK_DIR} ${PHP_LOG_DIR} /opt
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD php-fpm -t || exit 1
+
+STOPSIGNAL SIGQUIT
+
+WORKDIR ${PHP_WORK_DIR}
+EXPOSE 9000
+
+USER www-data
+
+ENTRYPOINT ["tini", "--", "/usr/local/bin/docker-php-entrypoint"]
+CMD ["php-fpm"]

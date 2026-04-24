@@ -1,0 +1,43 @@
+[www]
+; ==================== Basic Settings ====================
+user = www-data
+group = www-data
+
+listen = ${FPMCONF_LISTEN:-9000}
+listen.owner = www-data
+listen.group = www-data
+listen.mode = 0660
+listen.backlog = ${FPMCONF_LISTEN__BACKLOG:-511}
+
+; ==================== Process Manager ====================
+pm = ${FPMCONF_PM:-dynamic}
+pm.max_children = ${FPMCONF_PM__MAX_CHILDREN:-16}
+pm.start_servers = ${FPMCONF_PM__START_SERVERS:-4}
+pm.min_spare_servers = ${FPMCONF_PM__MIN_SPARE_SERVERS:-2}
+pm.max_spare_servers = ${FPMCONF_PM__MAX_SPARE_SERVERS:-6}
+pm.max_requests = ${FPMCONF_PM__MAX_REQUESTS:-500}
+pm.process_idle_timeout = ${FPMCONF_PM__PROCESS_IDLE_TIMEOUT:-10s}
+
+; ==================== Slow Log ====================
+${FPMCONF_SLOWLOG_ENABLE:+slowlog = /var/log/php/fpm-slow.log\nrequest_slowlog_timeout = ${FPMCONF_REQUEST_SLOWLOG_TIMEOUT:-5s}}
+
+; ==================== Status Page ====================
+${FPMCONF_STATUS_ENABLE:+pm.status_path=/status\nping.path=/ping\nping.response = pong}
+
+; ==================== Access Log ====================
+${FPMCONF_ACCESS_LOG_ENABLE:+access.log = /var/log/php/fpm-access.log\naccess.format = "%R - %u %t \"%m %r%Q%q\" %s %f %{mili}d %{kilo}M %C%%"}
+
+; ==================== Security ====================
+chdir = /
+catch_workers_output = ${FPMCONF_CATCH_WORKERS_OUTPUT:-yes}
+
+; ==================== Resource Limits ====================
+rlimit_files = ${FPMCONF_RLIMIT_FILES:-65536}
+rlimit_core = ${FPMCONF_RLIMIT_CORE:-0}
+
+; ==================== Environment Variables ====================
+env[HOSTNAME] = $HOSTNAME
+env[PATH] = /usr/local/bin:/usr/bin:/bin
+env[TMP] = /tmp
+env[TMPDIR] = /tmp
+env[TEMP] = /tmp

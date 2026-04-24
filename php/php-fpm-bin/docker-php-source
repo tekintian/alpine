@@ -1,0 +1,44 @@
+#!/bin/sh
+set -e
+
+# Wrapper script for docker php source operations
+
+usage() {
+	echo "Usage: $0 {extract|delete}"
+	exit 1
+}
+
+if [ $# -ne 1 ]; then
+	usage
+fi
+
+case "$1" in
+	extract)
+		if [ ! -d /usr/src/php ]; then
+			echo "Error: PHP source not found in /usr/src/php" >&2
+			exit 1
+		fi
+		
+		mkdir -p /usr/src/php/ext
+		cd /usr/src/php/ext
+		
+		# Extract any .tar.gz or .tgz files as extensions
+		for ext in /usr/src/*.tar.gz /usr/src/*.tgz; do
+			if [ -f "$ext" ]; then
+				extName="$(basename "$ext" | sed -E 's/\.tar\.(gz|tgz)$//')"
+				if [ -d "$extName" ]; then
+					rm -rf "$extName"
+				fi
+				tar -xf "$ext"
+			fi
+		done
+		;;
+	delete)
+		if [ -d /usr/src/php ]; then
+			rm -rf /usr/src/php
+		fi
+		;;
+	*)
+		usage
+		;;
+esac

@@ -1,0 +1,244 @@
+#!/bin/sh
+set -e
+
+# update apk mirror if set APK_MIRROR env
+if [ "${APK_MIRROR}" != "" ];then
+    sed -r -i -e "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories
+fi
+
+PHP_WORK_DIR=${PHP_WORK_DIR:-"/var/www/html"}
+if [ ! -d ${PHP_WORK_DIR} ];then
+  mkdir -p ${PHP_WORK_DIR}
+  chown -R www-data:www-data ${PHP_WORK_DIR}
+fi
+
+# get the ext dir of ext install
+if [ "${PHP_EXT_DIR}" == "" ];then
+    PHP_EXT_DIR="$(php -r 'echo ini_get("extension_dir");')";
+fi
+
+PHP_INI_DIR=${PHP_INI_DIR:-"/usr/local/etc/php"}
+FILE_PHP_INI="/usr/local/etc/php/php.ini"
+FILE_FPM_CONF=${FILE_FPM_CONF:-"/usr/local/etc/php-fpm.d/www.conf"}
+
+# 
+# Calculate memory and cpu cores
+# Author tekintian@gmail.com
+# 
+calculate_fpm_sizes()
+{
+    case "`uname`" in
+        Linux)
+            system_memory_sizes=`free -m| sed -n '2p' | awk '{print $4}'`
+            system_cpu_cores=`egrep -c 'processor([[:space:]]+):.*' /proc/cpuinfo`
+        ;;
+        FreeBSD)
+            system_memory_in_bytes=`sysctl hw.physmem | awk '{print $2}'`
+            system_memory_sizes=`expr $system_memory_in_bytes / 1024 / 1024`
+            system_cpu_cores=`sysctl hw.ncpu | awk '{print $2}'`
+        ;;
+        SunOS)
+            system_memory_sizes=`prtconf | awk '/Memory size:/ {print $3}'`
+            system_cpu_cores=`psrinfo | wc -l`
+        ;;
+        Darwin)
+            system_memory_in_bytes=`sysctl hw.memsize | awk '{print $2}'`
+            system_memory_sizes=`expr $system_memory_in_bytes / 1024 / 1024`
+            system_cpu_cores=`sysctl hw.ncpu | awk '{print $2}'`
+        ;;
+        *)
+            # assume reasonable defaults for e.g. a modern desktop or
+            # cheap server
+            system_memory_sizes="2048"
+            system_cpu_cores="2"
+        ;;
+    esac
+
+    # some systems like the raspberry pi don't report cores, use at least 1
+    if [ "$system_cpu_cores" -lt "1" ]
+    then
+        system_cpu_cores="1"
+    fi
+
+    # 
+    # 一般如果是高IO型的应用最大max_children子进程推荐为可用内存%30; 如果是高CPU应用者推荐为CPU核心数*2
+    # max_children
+    # start_servers
+    # min_spare_servers
+    # max_spare_servers
+    # 
+    if [[ "${PHP_SCENE}" == "IO" ]]
+    then
+        max_children=`expr $system_memory_sizes / 30`
+    else
+        max_children=`expr $system_cpu_cores "*" 2 + 2`
+    fi
+
+    # 
+    min_spare_servers=`expr $max_children / 7`
+    # 
+    tmp_max_spare_servers=`expr $max_children - $min_spare_servers`
+
+    #  (min_spare_servers + max_spare_servers) / 3
+    min_max_spare_servers_sum=`expr $min_spare_servers + $tmp_max_spare_servers`
+    start_servers=`expr $min_max_spare_servers_sum / 3`
+
+    # 这里最大空闲应该在减去start_servers
+    max_spare_servers=`expr $tmp_max_spare_servers - $start_servers`
+
+   # echo "max_children: ${max_children} system_memory_sizes: ${system_memory_sizes} system_cpu_cores: ${system_cpu_cores} "
+    # echo "min_spare_servers: ${min_spare_servers} start_servers: ${start_servers} max_spare_servers: ${max_spare_servers} "
+    #确保最大进程不小于5
+    if [ "$max_children" -lt "5" ]
+    then
+        max_children="5"
+    fi
+    #确保最小空闲进程 1
+    if [ "$min_spare_servers" -lt "1" ]
+    then
+        min_spare_servers="1"
+    fi
+    # 确保最小启动2个子进程
+    if [ "$start_servers" -lt "1" ]
+    then
+        start_servers="2"
+    fi
+    # 确保最大空闲进程不能大于最大进程数
+    if [ "$max_spare_servers" -gt "$max_children" ]
+    then
+        max_spare_servers=`expr $max_children - $min_spare_servers`
+    fi
+    # 启动服务数量不能大于最大空闲数量,如果大于则调整
+    if [ "$start_servers" -gt "$max_spare_servers" ]
+    then
+        start_servers=`expr $max_spare_servers - $min_spare_servers`
+    fi
+    # echo "max_children: ${max_children} start_servers: ${start_servers} min_spare_servers: ${min_spare_servers} max_spare_servers: ${max_spare_servers} "
+}
+
+pm=${FPMCONF_PM:-"dynamic"}
+# 如果 FPMCONF_MAX_CHILDREN 为 空，则根据内存和CPU核心数自动计算
+if [[ "${AUTO_FPMCONF}" == "Y" ]]; then
+    calculate_fpm_sizes
+else
+  # 从环境中取,如果环境中没有配置则使用默认值
+  # php fpm pm.*默认配置修改这个需要根据机器的内存和使用场景来配置, 下面默认为高IO应用内存512M
+  max_children=${FPMCONF_PM__MAX_CHILDREN:-"16"}
+  start_servers=${FPMCONF_PM__START_SERVERS:-"4"}
+  min_spare_servers=${FPMCONF_PM__MIN_SPARE_SERVERS:-"2"}
+  max_spare_servers=${FPMCONF_PM__MAX_SPARE_SERVERS:-"6"}
+fi
+#将配置信息写入文件 这里的写入主要是为了写入上面4个的默认配置
+sed -i 's#^pm = .*#pm = '${pm}'#g; s#pm.max_children = .*#pm.max_children = '${max_children}'#g; s#pm.start_servers = .*#pm.start_servers = '${start_servers}'#g; s#pm.min_spare_servers = .*#pm.min_spare_servers = '${min_spare_servers}'#g; s#pm.max_spare_servers = .*#pm.max_spare_servers = '${max_spare_servers}'#g' ${FILE_FPM_CONF}
+
+# for yaconf repeat
+if [ "${YACONF_DIRECTORY}" != "" ];then 
+    sed -i 's#^yaconf.directory=.*#yaconf.directory='${YACONF_DIRECTORY}'#g' ${PHP_INI_DIR}/conf.d/yaconf.ini
+fi
+
+
+# General config 
+# 循环所有 env 环境变量并将以PHPINI_开头的变量转换为小写.的默认写入到配置文件中
+for VAR in `env`
+do
+    # 先排除不需要处理的环境变量 即 变量名中不包含 _ 的变量, FILE_开头的, XDEBUG_CONFIG 变量都排除
+    if [[ $VAR == FILE_* || $VAR == XDEBUG_CONFIG ]];then
+       continue
+    fi
+  #如果变量名是以 PHPINI_ 开头的变量， 如果变量中是一个下划线 _ 将替换为 . 如果变量中是两个下划线__会被替换为一个下划线 _
+  if [[ "${VAR:0:7}" == "PHPINI_" ]]; then
+    # 说明：sed -r "s/^PHPINI_(.*)=.*/\1/g" 提取以PHPINI_XXX开头的变量名  
+    # tr '[:upper:]' '[:lower:]' 将大写转换为小写
+    # 如果仅是一级配置 如 aa.bb=xxx  或者 aa=xx 则配置项的获取方式为转换第一个_为.后面的全部转换为小写
+    # 如果是有二级配置,如 aa.bb.cc=xxx 则配置项中的 __ 被转换为 . 
+    # 有二级配置的情况 在需要为.的地方需要使用2个下划线__
+    # 如: PHPINI_SESSION__UPLOAD_PROGRESS__NAME 将转换为 session.upload_progress.name
+    # 
+    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
+    # CONFIG_VAR=$(echo "$VAR" | sed -r "s/^PHPINI_(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
+    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将所有的__替换为 .
+    CONFIG_VAR=$(echo "$VAR" | sed -r "s/^PHPINI_(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
+    
+    # CONFIG_VAR=$(echo "$VAR" | sed -r "s/^PHPINI_(.*)=.*/\1/g" | tr '[:upper:]' '[:lower:]' | tr _ .)
+    ENV_VAR=$(echo $VAR | cut -d'=' -f2)
+
+    # echo "$CONFIG_VAR = $ENV_VAR"
+
+    # # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    if egrep -q "(^|^;)$CONFIG_VAR" ${FILE_PHP_INI}; then
+      # 执行配置项修改
+      sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${FILE_PHP_INI}
+    else
+      # 没有该配置项，附加在最后
+      echo "$CONFIG_VAR=${ENV_VAR}" >> ${FILE_PHP_INI}
+    fi
+  # Config for FPM 
+  elif [[  "${VAR:0:8}" == "FPMCONF_" ]]; then
+    # tr '[:upper:]' '[:lower:]' 将大写转换为小写
+    # 如果仅是一级配置 如 aa.bb=xxx  或者 aa=xx 则配置项的获取方式为转换第一个_为.后面的全部转换为小写
+    # 如果是有二级配置,如 aa.bb.cc=xxx 则配置项中的 __ 被转换为 . 
+    # 没有 __ 的情况,仅去除FPMCONF_ 后将将第一个_转换为. 其他转为小写 
+    # 如: FPMCONF_PM__MIN_SPARE_SERVERS 转为pm.min_spare_servers
+    
+    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
+    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将所有的__替换为 . (第一个_直接转换为. 对于php fpm配置会有问题,所以去除)
+    CONFIG_VAR=$(echo "$VAR" | sed -r "s/^FPMCONF_(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/__/./g")
+    
+    ENV_VAR=$(echo $VAR | cut -d'=' -f2)
+
+    # echo "$CONFIG_VAR = $ENV_VAR"
+    # # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    if egrep -q "(^|^;)$CONFIG_VAR" ${FILE_FPM_CONF}; then
+      # 执行配置项修改
+      sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${FILE_FPM_CONF}
+    else
+      # 没有该配置项，附加在最后
+      echo "$CONFIG_VAR=${ENV_VAR}" >> ${FILE_FPM_CONF}
+    fi
+  # var confi for sealog
+  elif [[ "${VAR:0:8}" == "SEASLOG_" ]]; then
+    # 处理seaslog日志配置变量
+    # 如：SEASLOG_REMOTE_HOST=xxx 提取key后转换为 seaslog.remote_host
+
+    # 思路, 1 先获取KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
+    CONFIG_VAR=$(echo "$VAR" | sed -r "s/^(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
+
+    # 提取变量对应的值
+    ENV_VAR=$(echo $VAR | cut -d'=' -f2)
+
+    # echo "$CONFIG_VAR = $ENV_VAR"
+    # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    if egrep -q "(^|^;)$CONFIG_VAR" ${PHP_INI_DIR}/conf.d/seaslog.ini; then
+      # 执行配置项修改 注意因为这里修改的是.ini的配置所以这里的分隔符号为 # 
+      sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${PHP_INI_DIR}/conf.d/seaslog.ini
+    else
+      # 没有该配置项，附加在最后
+      echo "$CONFIG_VAR=${ENV_VAR}" >> ${PHP_INI_DIR}/conf.d/seaslog.ini
+    fi
+  # var confi for XDebug 这里要去除掉 XDEBUG_CONFIG 这个xdebug的内置环境变量
+  elif [[  "${VAR:0:7}" == "XDEBUG_"  && $VAR != XDEBUG_CONFIG ]]; then
+    # 处理XDebug日志配置变量
+    # 思路, 1 先获取KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
+    CONFIG_VAR=$(echo "$VAR" | sed -r "s/^(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
+    # 提取变量对应的值
+    ENV_VAR=$(echo $VAR | cut -d'=' -f2)
+
+    # echo "$CONFIG_VAR = $ENV_VAR"
+    # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    if egrep -q "(^|^;)$CONFIG_VAR" ${PHP_INI_DIR}/conf.d/xdebug.ini; then
+      # 执行配置项修改 注意因为这里修改的是.ini的配置所以这里的分隔符号为 # 
+      sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${PHP_INI_DIR}/conf.d/xdebug.ini
+    else
+      # 没有该配置项，附加在最后
+      echo "$CONFIG_VAR=${ENV_VAR}" >> ${PHP_INI_DIR}/conf.d/xdebug.ini
+    fi
+  fi
+
+done
+
+# first arg is `-f` or `--some-option`
+if [ "${1#-}" != "$1" ]; then
+    set -- php-fpm "$@"
+fi
+
+exec "$@"

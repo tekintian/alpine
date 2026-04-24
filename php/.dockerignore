@@ -1,0 +1,51 @@
+# Git
+.git
+.gitignore
+
+# Documentation - 保留关键文档
+*.md
+!README-OPTIMIZED.md
+!OPTIMIZED_BUILD_GUIDE.md
+!QUICK_REFERENCE.md
+!MIGRATION_GUIDE.md
+!COMPLETION_CHECKLIST.md
+docs/
+
+# Backup files
+*.backup
+*.bak
+php.backup/
+
+# Build scripts (keep only optimized one)
+build.sh
+build_cn_56.sh
+build_cn_diy.sh
+build_en_diy.sh
+batch.sh
+batch_diy.sh
+
+# Old Dockerfiles (keep only optimized one)
+5.6.Dockerfile
+7.Dockerfile
+8.Dockerfile
+diy.Dockerfile
+
+# Temporary files
+*.log
+*.tmp
+dist/
+tmp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files
+test/
+diy/test.sh

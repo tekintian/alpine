@@ -1,0 +1,68 @@
+#!/bin/sh
+set -e
+
+# Usage: docker-php-ext-enable [options] module-name [module-name ...]
+#   ie. docker-php-ext-enable gd mysqli
+#       docker-php-ext-enable pdo pdo_mysql
+#       docker-php-ext-enable --ini-name 0-apc.ini apcu apc
+
+if [ $# -eq 0 ]; then
+	echo "Usage: $0 [options] module-name [module-name ...]"
+	echo "   ie. $0 gd mysqli"
+	echo "       $0 pdo pdo_mysql"
+	echo "       $0 --ini-name 0-apc.ini apcu apc"
+	exit 1
+fi
+
+extDir="$(php -r 'echo ini_get("extension_dir");')"
+iniDir='/usr/local/etc/php/conf.d'
+
+force=
+iniName=
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--ini-name)
+			if [ -z "$2" ]; then
+				echo "Error: --ini-name requires an argument" >&2
+				exit 1
+			fi
+			iniName="$2"
+			shift 2
+			;;
+		-f|--force)
+			force=1
+			shift
+			;;
+		-*)
+			echo "Unknown option: $1" >&2
+			exit 1
+			;;
+		*)
+			break
+			;;
+	esac
+done
+
+for ext in "$@"; do
+	extFile="$extDir/$ext.so"
+	
+	if [ ! -f "$extFile" ]; then
+		echo "Warning: $extFile not found, skipping" >&2
+		continue
+	fi
+	
+	if [ -n "$iniName" ]; then
+		iniFile="$iniDir/$iniName"
+	else
+		iniFile="$iniDir/docker-php-ext-$ext.ini"
+	fi
+	
+	if [ -f "$iniFile" ] && [ -z "$force" ]; then
+		echo "Warning: $iniFile already exists, skipping" >&2
+		continue
+	fi
+	
+	echo "extension=$ext.so" > "$iniFile"
+	echo "Enabled extension: $ext"
+done

@@ -1,0 +1,43 @@
+[PHP]
+; ==================== Memory Settings ====================
+memory_limit = ${PHPINI_MEMORY_LIMIT:-128M}
+max_execution_time = ${PHPINI_MAX_EXECUTION_TIME:-30}
+max_input_time = ${PHPINI_MAX_INPUT_TIME:-60}
+post_max_size = ${PHPINI_POST_MAX_SIZE:-8M}
+upload_max_filesize = ${PHPINI_UPLOAD_MAX_FILESIZE:-2M}
+max_file_uploads = ${PHPINI_MAX_FILE_UPLOADS:-20}
+
+; ==================== Date and Timezone ====================
+date.timezone = ${PHPINI_DATE__TIMEZONE:-Asia/Shanghai}
+
+; ==================== Session Settings ====================
+session.save_handler = ${PHPINI_SESSION__SAVE_HANDLER:-files}
+session.save_path = ${PHPINI_SESSION__SAVE_PATH:-/tmp}
+session.gc_maxlifetime = ${PHPINI_SESSION__GC_MAXLIFETIME:-1440}
+session.cookie_lifetime = ${PHPINI_SESSION__COOKIE_LIFETIME:-0}
+session.name = ${PHPINI_SESSION__NAME:-PHPSESSID}
+
+; Upload progress
+${PHPINI_SESSION__UPLOAD_PROGRESS_ENABLED:+session.upload_progress.enabled = ${PHPINI_SESSION__UPLOAD_PROGRESS_ENABLED:-1}\nsession.upload_progress.name = ${PHPINI_SESSION__UPLOAD_PROGRESS__NAME:-UPLOAD_PROGRESS}\nsession.upload_progress.freq = ${PHPINI_SESSION__UPLOAD_PROGRESS__FREQ:-1%}\nsession.upload_progress.min_freq = ${PHPINI_SESSION__UPLOAD_PROGRESS__MIN_FREQ:-1}}
+
+; ==================== Error Handling ====================
+display_errors = ${PHPINI_DISPLAY_ERRORS:-Off}
+display_startup_errors = ${PHPINI_DISPLAY_STARTUP_ERRORS:-Off}
+error_reporting = ${PHPINI_ERROR_REPORTING:-E_ALL & ~E_DEPRECATED & ~E_STRICT}
+log_errors = ${PHPINI_LOG_ERRORS:-On}
+error_log = ${PHPINI_ERROR_LOG:-/var/log/php/php-errors.log}
+log_errors_max_len = ${PHPINI_LOG_ERRORS_MAX_LEN:-1024}
+ignore_repeated_errors = ${PHPINI_IGNORE_REPEATED_ERRORS:-Off}
+ignore_repeated_source = ${PHPINI_IGNORE_REPEATED_SOURCE:-Off}
+
+; ==================== Opcache ====================
+${OPCACHE_ENABLE:+opcache.enable=${OPCACHE_ENABLE:-1}\nopcache.enable_cli=${OPCACHE_ENABLE_CLI:-0}\nopcache.memory_consumption=${OPCACHE_MEMORY_CONSUMPTION:-128}\nopcache.interned_strings_buffer=${OPCACHE_INTERNED_STRINGS_BUFFER:-8}\nopcache.max_accelerated_files=${OPCACHE_MAX_ACCELERATED_FILES:-10000}\nopcache.revalidate_freq=${OPCACHE_REVALIDATE_FREQ:-2}\nopcache.fast_shutdown=${OPCACHE_FAST_SHUTDOWN:-1}\nopcache.validate_timestamps=${OPCACHE_VALIDATE_TIMESTAMPS:-1}}
+
+; ==================== XDebug ====================
+${XDEBUG_ENABLE:+zend_extension=xdebug.so\nxdebug.mode=${XDEBUG_MODE:-develop}\nxdebug.start_with_request=${XDEBUG_START_WITH_REQUEST:-trigger}\nxdebug.client_host=${XDEBUG_CLIENT_HOST:-host.docker.internal}\nxdebug.client_port=${XDEBUG_CLIENT_PORT:-9003}\nxdebug.idekey=${XDEBUG_IDEKEY:-docker}\nxdebug.log=${XDEBUG_LOG:-/var/log/php/xdebug.log}\nxdebug.log_level=${XDEBUG_LOG_LEVEL:-3}}
+
+; ==================== Miscellaneous ====================
+expose_php = ${PHPINI_EXPOSE_PHP:-Off}
+realpath_cache_size = ${PHPINI_REALPATH_CACHE_SIZE:-4096K}
+realpath_cache_ttl = ${PHPINI_REALPATH_CACHE_TTL:-120}
+zend.assertions = ${PHPINI_ZEND_ASSERTIONS:--1}

@@ -1,0 +1,75 @@
+#!/bin/sh
+set -e
+
+# Usage: docker-php-ext-install [options] module [module ...]
+#   ie. docker-php-ext-install gd mysqli
+#       docker-php-ext-install pdo pdo_mysql
+
+if [ $# -eq 0 ]; then
+	echo "Usage: $0 [options] module [module ...]"
+	echo "   ie. $0 gd mysqli"
+	echo "       $0 pdo pdo_mysql"
+	exit 1
+fi
+
+extDir="$(php -r 'echo ini_get("extension_dir");')"
+iniDir='/usr/local/etc/php/conf.d'
+phpSrcDir='/usr/src/php'
+
+# Parse options
+configureFlags=""
+while [ $# -gt 0 ]; do
+	case "$1" in
+		-j|--jobs)
+			if [ -z "$2" ]; then
+				echo "Error: --jobs requires an argument" >&2
+				exit 1
+			fi
+			jobs="$2"
+			shift 2
+			;;
+		--configure-flags)
+			if [ -z "$2" ]; then
+				echo "Error: --configure-flags requires an argument" >&2
+				exit 1
+			fi
+			configureFlags="$configureFlags $2"
+			shift 2
+			;;
+		-*)
+			echo "Unknown option: $1" >&2
+			exit 1
+			;;
+		*)
+			break
+			;;
+	esac
+done
+
+jobs="${jobs:-$(nproc)}"
+
+for ext in "$@"; do
+	extSrcDir="$phpSrcDir/ext/$ext"
+	
+	if [ ! -d "$extSrcDir" ]; then
+		echo "Error: Extension source not found: $extSrcDir" >&2
+		exit 1
+	fi
+	
+	cd "$extSrcDir"
+	
+	# Run phpize
+	phpize
+	
+	# Configure
+	./configure $configureFlags
+	
+	# Build and install
+	make -j "$jobs"
+	make install
+	
+	# Enable the extension
+	echo "extension=$ext.so" > "$iniDir/docker-php-ext-$ext.ini"
+	
+	echo "Installed and enabled extension: $ext"
+done

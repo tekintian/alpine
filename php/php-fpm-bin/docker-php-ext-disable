@@ -1,0 +1,25 @@
+#!/bin/sh
+set -e
+
+# Usage: docker-php-ext-disable module-name [module-name ...]
+#   ie. docker-php-ext-disable gd mysqli
+
+if [ $# -eq 0 ]; then
+	echo "Usage: $0 module-name [module-name ...]"
+	echo "   ie. $0 gd mysqli"
+	exit 1
+fi
+
+iniDir='/usr/local/etc/php/conf.d'
+
+for ext in "$@"; do
+	iniFile="$iniDir/docker-php-ext-$ext.ini"
+	
+	if [ ! -f "$iniFile" ]; then
+		echo "Warning: $iniFile not found, skipping" >&2
+		continue
+	fi
+	
+	rm -f "$iniFile"
+	echo "Disabled extension: $ext"
+done
