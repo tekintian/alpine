@@ -1,4 +1,7 @@
 #!/bin/sh
+WORK_DIR=$(cd "$(dirname "$0")"; pwd)
+cd ${WORK_DIR}
+echo "working dir: ${WORK_DIR}"
 
 # 生成 alpine3.10--- 3.17的容器
 for x in $(seq	10 17); \

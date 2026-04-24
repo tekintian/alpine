@@ -20,7 +20,7 @@ fi
 
 # 接收参数
 ALPINE_VERSION="${1:-3.20}"
-GOSU_VERSION="${2:-1.17}"
+GOSU_VERSION="${2:-1.19}"
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
 
 echo "========================================="

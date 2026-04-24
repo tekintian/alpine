@@ -44,7 +44,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Alpine 版本范围 (3.16 - 3.20)
-ALPINE_VERSIONS=("3.16" "3.17" "3.18" "3.19" "3.20")
+# ALPINE_VERSIONS=("3.16" "3.17" "3.18" "3.19" "3.20")
+ALPINE_VERSIONS=("3.16" "3.20")
 
 # glibc 版本列表 (2.27 - 2.35)
 # 注意: glibc 2.35+ 不支持 Java 8

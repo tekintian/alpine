@@ -1,12 +1,9 @@
-# Alpine with Tini and Su-exec
-# 轻量级基础镜像，集成 tini（PID 1 管理器）和 su-exec（权限切换工具）
-# @author tekintian <tekintian@gmail.com>
-
-ARG ALPINE_VERSION="3.20"
+ARG ALPINE_VERSION="3.20" # Alpine 版本 全局变量,阶段内必须重新声明才能使用
 ARG BUILD_DATE="2026-01-01T00:00:00Z"
 ARG ENVSUBST_VERSION="2.2.0"
 
-FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}
+# ==================== Builder Stage ====================
+FROM alpine:${ALPINE_VERSION} AS builder
 
 ARG ALPINE_VERSION
 ARG BUILD_DATE
@@ -14,8 +11,47 @@ ARG ENVSUBST_VERSION
 ARG APK_MIRROR="dl-cdn.alpinelinux.org"
 
 ENV ALPINE_VERSION=${ALPINE_VERSION} \
-    BUILD_DATE=${BUILD_DATE} \
-    ENVSUBST_VERSION=${ENVSUBST_VERSION} \
+    ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0}
+
+RUN set -ex; \
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi && \
+    apk update && \
+    apk add --no-cache --virtual .build-deps \
+        ca-certificates \
+        g++ gcc libc-dev make \
+        git wget && \
+    cd /tmp && \
+	git clone --depth 1 --branch v${ENVSUBST_VERSION} \
+	    https://github.com/tekintian/envsubst.git && \
+	cd envsubst && \
+	make && make install && \
+	chmod +x /usr/local/bin/envsubst && \
+	\
+    cd /tmp && \
+    apk add --no-cache tzdata && \
+    mkdir -p /opt/zoneinfo/Asia && \
+    cp -a /usr/share/zoneinfo/GMT /opt/zoneinfo/ && \
+    cp -a /usr/share/zoneinfo/EST /opt/zoneinfo/ && \
+    cp -a /usr/share/zoneinfo/UTC /opt/zoneinfo/ && \
+    cp -a /usr/share/zoneinfo/Asia/Shanghai /opt/zoneinfo/Asia/ && \
+    # PRC 作为 Asia/Shanghai 的副本（兼容性）
+    cp -a /usr/share/zoneinfo/Asia/Shanghai /opt/zoneinfo/PRC && \
+    apk del --no-network .build-deps && \
+    rm -rf /var/cache/apk/* /tmp/*
+
+# ==================== Final Stage ====================
+FROM alpine:${ALPINE_VERSION}
+
+ARG ALPINE_VERSION
+ARG BUILD_DATE
+ARG ENVSUBST_VERSION
+ARG APK_MIRROR
+
+ENV ALPINE_VERSION=${ALPINE_VERSION:-3.20} \
+    BUILD_DATE=${BUILD_DATE:-2026-01-01T00:00:00Z} \
+    ENVSUBST_VERSION=${ENVSUBST_VERSION:-2.2.0} \
     TZ=Asia/Shanghai \
     LANG=C.UTF-8 \
     LANGUAGE=C.UTF-8 \
@@ -36,35 +72,27 @@ LABEL maintainer="tekintian <tekintian@gmail.com>" \
       org.opencontainers.image.base.name="alpine:${ALPINE_VERSION}" \
       org.opencontainers.image.keywords="alpine,tini,su-exec,base-image,PRC,envsubst,tzdata,pid1,信号处理,轻量级,安全,Docker,多架构"
 
+COPY --from=builder "/usr/local/bin/envsubst" "/usr/local/bin/envsubst"
+COPY --from=builder "/opt/zoneinfo" "/usr/share/zoneinfo"
+
 RUN set -eux; \
-	if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
-        sed -i "s|dl-cdn.alpinelinux.org|${APK_MIRROR}|g" /etc/apk/repositories; \
-    fi; \
-    apk update; \
-	# 安装 tini 和 su-exec
+    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
+        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi && \
+    # 安装 tini 和 su-exec
 	apk add --no-cache \
 	    tini \
 	    su-exec \
-	    libintl \
-		tzdata && \
+	    libintl && \
 	\
-	# 编译 envsubst（使用 git clone 避免兼容性问题）
-	# apk add --no-cache --virtual .build-deps \
-	#     git \
-	#     gcc \
-	#     make \
-	#     libc-dev && \
-	# cd /tmp && \
-	# git clone --depth 1 --branch v${ENVSUBST_VERSION} \
-	#     https://github.com/tekintian/envsubst.git && \
-	# cd envsubst && \
-	# make && make install && \
-	# chmod +x /usr/local/bin/envsubst && \
-	# mv /usr/local/bin/envsubst /usr/bin/envsubst && \
-	\
-	# 清理
-	# apk del --purge .build-deps & \
-	rm -rf /var/cache/apk/* /tmp/* 
+    # 如果文件不存在,创建软链接 兼容路径
+    if [ ! -e /usr/bin/envsubst ]; then \
+        ln -sf /usr/local/bin/envsubst /usr/bin/envsubst; \
+    fi; \
+    rm -f /etc/localtime && \
+    ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime && \
+    echo "Asia/Shanghai" > /etc/timezone && \
+    rm -rf /var/cache/apk/* /tmp/*
 
 # 默认使用 tini 作为入口点
 ENTRYPOINT ["/sbin/tini", "--"]

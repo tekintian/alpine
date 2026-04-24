@@ -28,18 +28,18 @@ echo "========================================="
 
 # 构建镜像
 docker build -f "${WORK_DIR}/Dockerfile" \
-    -t tekintian/alpine-nfs-server:${ALPINE_VERSION} \
+    -t tekintian/alpine:${ALPINE_VERSION}-nfs-server \
     --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     "${WORK_DIR}"
 
 echo ""
-echo "✅ Build complete: tekintian/alpine-nfs-server:${ALPINE_VERSION}"
+echo "✅ Build complete: tekintian/alpine:${ALPINE_VERSION}-nfs-server"
 
 # 测试
 echo ""
 echo "🧪 Testing..."
-if docker run --rm --privileged tekintian/alpine-nfs-server:${ALPINE_VERSION} sh -c 'which rpc.nfsd && which rpc.mountd' 2>/dev/null; then
+if docker run --rm --privileged tekintian/alpine:${ALPINE_VERSION}-nfs-server sh -c 'which rpc.nfsd && which rpc.mountd' 2>/dev/null; then
     echo "✅ NFS utilities are available!"
 else
     echo "❌ NFS test failed"
@@ -49,8 +49,8 @@ fi
 # 推送
 if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
     echo ""
-    smart_push "alpine-nfs-server" "${ALPINE_VERSION}" "false"
-    cleanup_tags "alpine-nfs-server" "${ALPINE_VERSION}"
+    smart_push "alpine" "${ALPINE_VERSION}-nfs-server" "false"
+    cleanup_tags "alpine" "${ALPINE_VERSION}-nfs-server"
 fi
 
 echo ""
@@ -65,5 +65,5 @@ echo "    -p 2049:2049 \\"
 echo "    -v /path/to/share:/exports \\"
 echo "    -e SHARED_DIRECTORY=/exports \\"
 echo "    -e PERMITTED=192.168.1.0/24 \\"
-echo "    tekintian/alpine-nfs-server:${ALPINE_VERSION}"
+echo "    tekintian/alpine:${ALPINE_VERSION}-nfs-server"
 echo ""
