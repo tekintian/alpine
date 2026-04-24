@@ -42,6 +42,9 @@ cd "${WORK_DIR}/17"
 echo ""
 echo "📦 Building OpenJDK 21..."
 cd "${WORK_DIR}/21"
+if [ "${ALPINE_VERSION}" \< "3.20" ]; then
+  ALPINE_VERSION="3.20"
+fi
 ./build.sh "${ALPINE_VERSION}" "-jre"
 ./build.sh "${ALPINE_VERSION}" "-jdk"
 
@@ -49,6 +52,10 @@ cd "${WORK_DIR}/21"
 echo ""
 echo "📦 Building OpenJDK 25..."
 cd "${WORK_DIR}/25"
+# jdk 25只支持 3.23以上alpine版本, 如果小于3.23则强制为3.23
+if [ "${ALPINE_VERSION}" \< "3.23" ]; then
+  ALPINE_VERSION="3.23"
+fi
 ./build.sh "${ALPINE_VERSION}" "-jre"
 ./build.sh "${ALPINE_VERSION}" "-jdk"
 
