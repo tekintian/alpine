@@ -36,7 +36,15 @@ docker build -f "${WORK_DIR}/Dockerfile" \
 echo ""
 echo "✅ Build complete: tekintian/alpine:${ALPINE_VERSION}-nfs-server"
 
-# 测试
+
+# 推送
+if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
+    echo ""
+    smart_push "alpine" "${ALPINE_VERSION}-nfs-server" "false"
+    cleanup_tags "alpine" "${ALPINE_VERSION}-nfs-server"
+fi
+
+# 测试, 这个会阻断推送进程, 所以放到推送后进行
 echo ""
 echo "🧪 Testing..."
 if docker run --rm --privileged tekintian/alpine:${ALPINE_VERSION}-nfs-server sh -c 'which rpc.nfsd && which rpc.mountd' 2>/dev/null; then
@@ -44,13 +52,6 @@ if docker run --rm --privileged tekintian/alpine:${ALPINE_VERSION}-nfs-server sh
 else
     echo "❌ NFS test failed"
     exit 1
-fi
-
-# 推送
-if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
-    echo ""
-    smart_push "alpine" "${ALPINE_VERSION}-nfs-server" "false"
-    cleanup_tags "alpine" "${ALPINE_VERSION}-nfs-server"
 fi
 
 echo ""
