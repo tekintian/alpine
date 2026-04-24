@@ -108,7 +108,8 @@ Chromium 在容器中运行可能需要额外的权限配置。根据使用场�
 **基础权限（推荐）**:
 ```bash
 docker run --rm \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -130,7 +131,8 @@ docker run --rm -it \
 docker run --rm \
   --security-opt no-new-privileges \
   --cap-drop ALL \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=1g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -154,7 +156,8 @@ for url in "${URLS[@]}"; do
   filename=$(echo $url | sed 's|https\?://||' | sed 's|/|_|g')
   
   docker run --rm -v $(pwd):/work \
-    --cap-add SYS_PTRACE \
+    --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
     --shm-size=2g \
     --entrypoint chromium-browser \
     tekintian/alpine:3.20-chromium \
@@ -223,7 +226,8 @@ const puppeteer = require('puppeteer');
 ```bash
 docker build -t my-puppeteer-app .
 docker run --rm \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   -v $(pwd):/usr/src/app \
   my-puppeteer-app
@@ -236,7 +240,8 @@ docker run --rm \
 ```bash
 # 生成报告 PDF
 docker run --rm -v $(pwd):/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -257,7 +262,8 @@ docker run --rm -v $(pwd):/work \
 ```bash
 # 运行测试脚本
 docker run --rm -v $(pwd)/tests:/tests \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -302,7 +308,8 @@ services:
 
 ```bash
 docker run --rm -v $(pwd):/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -317,7 +324,8 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -332,7 +340,8 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -347,7 +356,8 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -363,7 +373,8 @@ docker run --rm -v $(pwd):/work \
 
 ```bash
 docker run --rm -v $(pwd):/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -463,7 +474,8 @@ Chromium 需要足够的共享内存，建议：
 # 增加共享内存（推荐）
 docker run --rm \
   --shm-size=2g \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
   --screenshot=/work/out.png \
@@ -481,7 +493,8 @@ docker run --rm \
 ```bash
 # ✅ 推荐：使用 SYS_PTRACE 功能
 docker run --rm \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -507,7 +520,8 @@ Chromium 可能消耗较多内存，建议限制：
 ```bash
 docker run --rm \
   --memory=1g --memory-swap=1g \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=1g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -531,7 +545,8 @@ USER chrome
 **使用自定义字体**:
 ```bash
 docker run --rm -v $(pwd)/fonts:/usr/share/fonts/custom \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -547,7 +562,8 @@ docker run --rm -v $(pwd)/fonts:/usr/share/fonts/custom \
 ```bash
 docker run --rm \
   --dns 8.8.8.8 \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -571,7 +587,8 @@ Failed to move to new namespace: PID namespaces supported, Network namespace sup
 ```bash
 # 方法 1: 添加必要的功能（推荐）
 docker run --rm \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -600,7 +617,8 @@ docker run --rm \
 **解决**:
 ```bash
 docker run --rm -v $(pwd):/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -619,7 +637,8 @@ docker run --rm -v $(pwd):/work \
 ```bash
 # 限制内存
 docker run --memory=2g \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
@@ -639,7 +658,8 @@ docker run --memory=2g \
 # 确保挂载目录可写
 chmod 777 ./work
 docker run --rm -v $(pwd)/work:/work \
-  --cap-add SYS_PTRACE \
+  --security-opt seccomp=unconfined \
+  --cap-add SYS_ADMIN \
   --shm-size=2g \
   --entrypoint chromium-browser \
   tekintian/alpine:3.20-chromium \
