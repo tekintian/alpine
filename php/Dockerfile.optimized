@@ -80,13 +80,14 @@ ARG PHP_VERSION="8.2.15" \
     GITHUB_MIRROR \
     TAR_SHA256
 
-# 复制 PHP 管理脚本（builder 阶段需要这些脚本）
+# 复制 PHP 管理脚本和配置管理器（builder 阶段需要这些脚本）
 COPY php-fpm-bin/docker-php-source \
      php-fpm-bin/docker-php-ext-enable \
      php-fpm-bin/docker-php-ext-disable \
      php-fpm-bin/docker-php-ext-install \
+     php-configure-options.sh \
      /usr/local/bin/
-RUN chmod +x /usr/local/bin/docker-php-*
+RUN chmod +x /usr/local/bin/docker-php-* /usr/local/bin/php-configure-options.sh
 
 ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c" \
     PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64" \
@@ -95,33 +96,23 @@ ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c"
 # PHP_CPPFLAGS 需要引用 PHP_CFLAGS，必须单独定义
 ENV PHP_CPPFLAGS="$PHP_CFLAGS"
 
-# 配置镜像源并安装依赖
+# 配置镜像源并安装依赖（使用配置管理器自动获取）
 RUN set -eux; \
+    . /usr/local/bin/php-configure-options.sh; \
     if [ -n "${APK_MIRROR}" ]; then \
         sed -r -i "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories; \
     fi; \
     apk update; \
-    # 安装运行时依赖（基础镜像已包含 tini）
-    apk add --no-cache \
-        ca-certificates curl tar xz openssl \
-        freetype libpng libjpeg libjpeg-turbo libwebp libxpm \
-        libpq libzip yaml librdkafka gnu-libiconv libffi c-ares libstdc++ \
-        icu-libs bzip2 \
-    ; \
-    # 安装编译时依赖
-    apk add --no-cache --virtual .build-deps \
-        $PHPIZE_DEPS \
-        argon2-dev coreutils curl-dev gnu-libiconv-dev libsodium-dev \
-        libxml2-dev linux-headers oniguruma-dev openssl-dev readline-dev \
-        sqlite-dev gnupg freetype-dev libpng-dev jpeg-dev libjpeg-turbo-dev \
-        libwebp-dev libxpm-dev postgresql-dev postgresql-client heimdal-dev \
-        cyrus-sasl-dev yaml-dev pcre-dev gettext-dev libtool rabbitmq-c-dev \
-        libmcrypt-dev libzip-dev librdkafka-dev libffi-dev c-ares-dev nghttp2-dev \
-        icu-dev bzip2-dev \
-    ;
+    # 安装运行时依赖（由配置管理器提供）
+    RUNTIME_DEPS=$(get_php_runtime_deps "$PHP_VERSION"); \
+    apk add --no-cache $RUNTIME_DEPS; \
+    # 安装编译时依赖（由配置管理器提供）
+    BUILD_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
+    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS $BUILD_DEPS;
 
-# 下载并编译 PHP
+# 下载并编译 PHP（使用配置管理器自动获取配置选项）
 RUN set -eux; \
+    . /usr/local/bin/php-configure-options.sh; \
     mkdir -p /usr/src; \
     cd /usr/src; \
     curl -fsSL -o php.tar.xz "${RELEASE_URL:-https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz}"; \
@@ -138,65 +129,11 @@ RUN set -eux; \
     cd /usr/src/php; \
     gnuArch="$(apk --print-arch)"; \
     export CFLAGS="$PHP_CFLAGS" CPPFLAGS="$PHP_CPPFLAGS" LDFLAGS="$PHP_LDFLAGS"; \
-    ./configure \
-        --build="$gnuArch" \
-        --with-config-file-path="$PHP_INI_DIR" \
-        --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" \
-        --enable-bcmath \
-        --enable-calendar \
-        --enable-ctype \
-        --enable-dom \
-        --enable-exif \
-        --enable-fileinfo \
-        --enable-filter \
-        --enable-ftp \
-        --enable-intl \
-        --enable-mbstring \
-        --enable-mysqlnd \
-        --enable-opcache \
-        --enable-pcntl \
-        --enable-phar \
-        --enable-session \
-        --enable-simplexml \
-        --enable-soap \
-        --enable-sockets \
-        --enable-tokenizer \
-        --enable-xml \
-        --enable-xmlreader \
-        --enable-xmlwriter \
-        --with-mysqli=mysqlnd \
-        --with-pdo-mysql=mysqlnd \
-        --with-pdo-pgsql=shared \
-        --with-pdo-sqlite=/usr \
-        --with-pgsql=shared \
-        --with-sqlite3=/usr \
-        --with-mhash \
-        --with-openssl \
-        --with-password-argon2 \
-        --with-sodium=shared \
-        --enable-gd \
-        --with-freetype \
-        --with-jpeg \
-        --with-webp \
-        --with-xpm \
-        --with-bz2 \
-        --with-curl \
-        --with-gettext \
-        --with-iconv=/usr \
-        --with-libxml \
-        --with-readline \
-        --with-zip \
-        --with-zlib \
-        --enable-fpm \
-        --with-fpm-user=www-data \
-        --with-fpm-group=www-data \
-        --with-ffi \
-        --with-pic \
-        --with-pear \
-        --disable-cgi \
-        --disable-phpdbg \
-        --enable-option-checking=fatal \
-    ; \
+    \
+    # 使用配置管理器获取适合当前版本的 configure 选项
+    CONFIGURE_OPTS=$(get_php_configure_options "$PHP_VERSION"); \
+    eval "./configure --build=\"$gnuArch\" --with-config-file-path=\"$PHP_INI_DIR\" --with-config-file-scan-dir=\"$PHP_INI_DIR/conf.d\" $CONFIGURE_OPTS"; \
+    \
     make -j "$(nproc)"; \
     find -type f -name '*.a' -delete; \
     make install; \
@@ -204,11 +141,17 @@ RUN set -eux; \
     make clean; \
     cp -v php.ini-* "$PHP_INI_DIR/"
 
-# 安装 PECL 扩展
-ARG PHP_EXTS="redis mongodb yaml msgpack amqp rdkafka swoole igbinary protobuf seaslog zip ds yaconf mcrypt"
+# 安装 PECL 扩展（使用配置管理器获取默认扩展列表）
+ARG PHP_EXTS=""
 
 RUN set -eux; \
+    . /usr/local/bin/php-configure-options.sh; \
     pecl channel-update pecl.php.net; \
+    \
+    # 如果未指定扩展，使用配置管理器的默认列表
+    if [ -z "${PHP_EXTS}" ]; then \
+        PHP_EXTS=$(get_default_extensions "$PHP_VERSION"); \
+    fi; \
     \
     # 核心扩展（总是安装）
     pecl install redis && docker-php-ext-enable redis; \
@@ -247,12 +190,12 @@ RUN set -eux; \
         pecl install json_post && docker-php-ext-enable json_post; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "yar"; then \
-        if ! echo "${PHP_VERSION}" | grep -q "^8\.2\."; then \
+        if is_extension_compatible "yar" "$PHP_VERSION"; then \
             pecl install yar && docker-php-ext-enable yar; \
         fi; \
     fi; \
-    # Mcrypt 扩展（PHP 7.2+ 需要通过 PECL 安装）
     if echo "${PHP_EXTS}" | grep -qw "mcrypt"; then \
+        # Mcrypt 扩展（PHP 7.2+ 需要通过 PECL 安装）
         pecl install mcrypt && docker-php-ext-enable mcrypt; \
     fi; \
     \
