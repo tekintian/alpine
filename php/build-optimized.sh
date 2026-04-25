@@ -10,16 +10,29 @@ WORK_DIR="$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)"
 
 cd "${WORK_DIR}"
 
+# 导入公共构建工具库
+SCRIPTS_DIR="$(cd "$(dirname "$0")/../scripts" >/dev/null 2>&1 && pwd)"
+if [ -f "${SCRIPTS_DIR}/build-utils.sh" ]; then
+    . "${SCRIPTS_DIR}/build-utils.sh"
+fi
+
 # 默认参数
 PHP_VERSION="8.2.15"
 ALPINE_VERSION="3.18"
 TAR_SHA256=""
 RELEASE_URL=""
 PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
-APK_MIRROR="mirrors.ustc.edu.cn"
 # GITHUB_MIRROR="https://ghproxy.homeboyc.cn/"
 GITHUB_MIRROR=""
 PHP_WORK_DIR="/var/www/html"
+
+# 自动检测环境并设置 APK 镜像源（可被命令行参数覆盖）
+if command -v get_apk_mirror > /dev/null 2>&1; then
+    APK_MIRROR="${APK_MIRROR:-$(get_apk_mirror)}"
+else
+    # 如果工具库未加载，使用默认值
+    APK_MIRROR="${APK_MIRROR:-mirrors.ustc.edu.cn}"
+fi
 
 # 解析命令行参数
 while getopts ":v:a:s:u:e:m:g:w:" opt; do
@@ -40,17 +53,22 @@ while getopts ":v:a:s:u:e:m:g:w:" opt; do
     esac
 done
 
-echo "========================================="
-echo "  Alpine PHP Optimized Build"
-echo "========================================="
-echo "PHP Version:    ${PHP_VERSION}"
-echo "Alpine Version: ${ALPINE_VERSION}"
-echo "Base Image:     ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse"
-echo "Extensions:     ${PHP_EXTS}"
-echo "APK Mirror:     ${APK_MIRROR}"
-echo "========================================="
-echo ""
-echo "Note: Base image includes envsubst, timezone, tini, su-exec"
+# 打印构建摘要（使用公共函数或默认输出）
+if command -v print_build_summary > /dev/null 2>&1; then
+    print_build_summary "$PHP_VERSION" "$ALPINE_VERSION" "$APK_MIRROR" "$PHP_EXTS"
+else
+    echo "========================================="
+    echo "  Alpine PHP Optimized Build"
+    echo "========================================="
+    echo "PHP Version:    ${PHP_VERSION}"
+    echo "Alpine Version: ${ALPINE_VERSION}"
+    echo "Base Image:     ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse"
+    echo "Extensions:     ${PHP_EXTS}"
+    echo "APK Mirror:     ${APK_MIRROR}"
+    echo "========================================="
+    echo ""
+    echo "Note: Base image includes envsubst, timezone, tini, su-exec"
+fi
 
 # 如果没有提供 RELEASE_URL，使用官方地址
 if [ -z "${RELEASE_URL}" ]; then

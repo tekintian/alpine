@@ -80,10 +80,16 @@ ARG PHP_VERSION="8.2.15" \
     GITHUB_MIRROR \
     TAR_SHA256
 
+# 复制 PHP 管理脚本（builder 阶段需要 docker-php-source）
+COPY php-fpm-bin/docker-php-source /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-php-source
+
 ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c" \
     PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64" \
-    PHP_CPPFLAGS="$PHP_CFLAGS" \
     PHP_LDFLAGS="-Wl,-O1 -pie"
+
+# PHP_CPPFLAGS 需要引用 PHP_CFLAGS，必须单独定义
+ENV PHP_CPPFLAGS="$PHP_CFLAGS"
 
 # 配置镜像源并安装依赖
 RUN set -eux; \
