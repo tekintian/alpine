@@ -85,6 +85,7 @@ COPY php-fpm-bin/docker-php-source \
      php-fpm-bin/docker-php-ext-enable \
      php-fpm-bin/docker-php-ext-disable \
      php-fpm-bin/docker-php-ext-install \
+     php-fpm-bin/docker-php-ext-configure \
      php-configure-options.sh \
      /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-php-* /usr/local/bin/php-configure-options.sh
