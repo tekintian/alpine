@@ -127,39 +127,94 @@ RUN set -eux; \
     \
     docker-php-source extract; \
     cd /usr/src/php; \
-    gnuArch="$(apk --print-arch)"; \
+    gnuArch="$(apk --print-arch)-alpine-linux-musl"; \
     export CFLAGS="$PHP_CFLAGS" CPPFLAGS="$PHP_CPPFLAGS" LDFLAGS="$PHP_LDFLAGS"; \
     \
     # 使用配置管理器获取适合当前版本的 configure 选项
     CONFIGURE_OPTS=$(get_php_configure_options "$PHP_VERSION"); \
-    ./configure --build="$gnuArch" --with-config-file-path="$PHP_INI_DIR" --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" $CONFIGURE_OPTS --disable-opcache; \
+    ./configure --build="$gnuArch" --sysconfdir="${PHP_INI_DIR%/php}" --with-config-file-path="$PHP_INI_DIR" --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" $CONFIGURE_OPTS; \
     make -j "$(nproc)" || make -j1; \
+    find -type f -name '*.a' -delete; \
     make install; \
-    find /usr/local/bin /usr/local/sbin -type f -perm '/0111' -exec strip --strip-all '{}' + || true; \
-    find /usr/local/lib -type f -name '*.so*' -exec strip --strip-unneeded '{}' + || true; \
+    find /usr/local -type f -perm '/0111' \
+        -exec sh -euxc 'strip --strip-all "$@" || :' -- '{}' +; \
     make clean; \
-    cp -v php.ini-* "$PHP_INI_DIR/"
+    cp -v php.ini-* "$PHP_INI_DIR/"; \
+    cd /; \
+    # Keep PHP source for docker-php-ext-install (do NOT delete)
+    # docker-php-source delete; \
+    \
+    # Scan for runtime dependencies and install them
+    runDeps="$( \
+        scanelf --needed --nobanner --format '%n#p' --recursive /usr/local \
+            | tr ',' '\n' \
+            | sort -u \
+            | awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
+    )"; \
+    apk add --no-cache $runDeps; \
+    \
+    apk del --no-network .build-deps; \
+    \
+    # Update PECL channels
+    pecl update-channels; \
+    rm -rf /tmp/pear ~/.pearrc; \
+    \
+    # Smoke test
+    php --version
 
-# 安装 PECL 扩展（使用配置管理器获取默认扩展列表）
+# Install additional extensions using docker-php-ext-install
+# This will automatically handle configure, compile, install, and enable
+RUN set -eux; \
+    . /usr/local/bin/php-configure-options.sh; \
+    \
+    # Install GD extension with custom configuration
+    docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-xpm; \
+    docker-php-ext-install -j$(nproc) gd; \
+    \
+    # Install other core extensions
+    docker-php-ext-install -j$(nproc) \
+        bcmath calendar exif ftp pcntl phar session simplexml soap sockets tokenizer \
+        xml xmlreader xmlwriter \
+    ; \
+    \
+    # Install PostgreSQL extensions
+    docker-php-ext-install -j$(nproc) pdo_pgsql pgsql; \
+    \
+    # Install Bz2 extension
+    docker-php-ext-install -j$(nproc) bz2; \
+    \
+    # Install Zip extension
+    docker-php-ext-install -j$(nproc) zip; \
+    \
+    # Enable opcache and sodium based on PHP version
+    # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
+    # PHP < 8.5: enable both opcache and sodium
+    . /usr/local/bin/php-configure-options.sh; \
+    if should_enable_opcache "$PHP_VERSION"; then \
+        docker-php-ext-enable opcache sodium; \
+    else \
+        docker-php-ext-enable sodium; \
+    fi
+
+# Install PECL extensions (Redis, MongoDB, Swoole, etc.)
 ARG PHP_EXTS=""
 
 RUN set -eux; \
     . /usr/local/bin/php-configure-options.sh; \
-    pecl channel-update pecl.php.net; \
     \
-    # 如果未指定扩展，使用配置管理器的默认列表
+    # If no extensions specified, use default list from config manager
     if [ -z "${PHP_EXTS}" ]; then \
         PHP_EXTS=$(get_default_extensions "$PHP_VERSION"); \
     fi; \
     \
-    # 核心扩展（总是安装）
+    # Core PECL extensions (always install)
     pecl install redis && docker-php-ext-enable redis; \
     pecl install mongodb && docker-php-ext-enable mongodb; \
     pecl install yaml && docker-php-ext-enable yaml; \
     pecl install msgpack && docker-php-ext-enable msgpack; \
     pecl install igbinary && docker-php-ext-enable igbinary; \
     \
-    # 条件扩展
+    # Conditional extensions
     if echo "${PHP_EXTS}" | grep -qw "amqp"; then \
         pecl install amqp && docker-php-ext-enable amqp; \
     fi; \
@@ -176,9 +231,6 @@ RUN set -eux; \
     if echo "${PHP_EXTS}" | grep -qw "seaslog"; then \
         pecl install seaslog && docker-php-ext-enable seaslog; \
     fi; \
-    if echo "${PHP_EXTS}" | grep -qw "zip"; then \
-        pecl install zip && docker-php-ext-enable zip; \
-    fi; \
     if echo "${PHP_EXTS}" | grep -qw "ds"; then \
         pecl install ds && docker-php-ext-enable ds; \
     fi; \
@@ -194,21 +246,18 @@ RUN set -eux; \
         fi; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "mcrypt"; then \
-        # Mcrypt 扩展（PHP 7.2+ 需要通过 PECL 安装）
+        # Mcrypt extension (PHP 7.2+ needs PECL installation)
         pecl install mcrypt && docker-php-ext-enable mcrypt; \
     fi; \
+    if echo "${PHP_EXTS}" | grep -qw "imagick"; then \
+        # ImageMagick extension (requires imagemagick-dev system library)
+        pecl install imagick && docker-php-ext-enable imagick; \
+    fi; \
     \
-    # 启用内置扩展
-    docker-php-ext-enable sodium pdo_pgsql pgsql opcache; \
-    \
-    # 清理 PECL 缓存
+    # Clean up PECL cache
     rm -rf /tmp/pear ~/.pearrc
 
-# 清理构建依赖和临时文件
-RUN apk del --no-network .build-deps && \
-    rm -rf /var/cache/apk/* /tmp/* /usr/src/* && \
-    find /usr -name "*.tar.xz" -delete 2>/dev/null || true && \
-    find /usr -name "*.gz" -delete 2>/dev/null || true
+
 
 # ==================== 运行时阶段 ====================
 FROM base AS runtime
@@ -268,9 +317,18 @@ RUN set -eux; \
         echo '[global]'; \
         echo 'daemonize = no'; \
         echo; \
+        echo '; the [www] ini section below is for backwards compatibility and will be removed in 8.6+'; \
         echo '[www]'; \
         echo 'listen = 9000'; \
-    } | tee php-fpm.d/zz-docker.conf
+    } | tee php-fpm.d/zz-docker.conf; \
+    # Add fastcgi.logging config for PHP 8.4+ (https://github.com/docker-library/php/issues/878)
+    . /usr/local/bin/php-configure-options.sh; \
+    if needs_fastcgi_logging_config "$PHP_VERSION"; then \
+        { \
+            echo '; https://github.com/docker-library/php/issues/878#issuecomment-938595965'; \
+            echo 'fastcgi.logging = Off'; \
+        } > "$PHP_INI_DIR/conf.d/docker-fpm.ini"; \
+    fi
 
 # 生成 php.ini 配置
 RUN set -eux; \

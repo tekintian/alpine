@@ -1,0 +1,230 @@
+# Optimized PHP Dockerfile based on official docker-library/php
+ARG ALPINE_VERSION=3.20
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
+
+ARG PHP_VERSION="8.2.30" \
+    RELEASE_URL="http://192.168.2.8:8888/distributions/php-8.2.30.tar.xz" \
+    APK_MIRROR
+
+ENV PHP_VERSION=${PHP_VERSION} \
+	PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64" \
+	PHP_INI_DIR=/usr/local/etc/php \
+	PHP_CPPFLAGS="$PHP_CFLAGS" \
+	PHP_LDFLAGS="-Wl,-O1 -pie"
+
+ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c"
+
+# Copy official scripts
+COPY php-fpm-bin/docker-php-source \
+     php-fpm-bin/docker-php-ext-enable \
+     php-fpm-bin/docker-php-ext-disable \
+     php-fpm-bin/docker-php-ext-install \
+     php-fpm-bin/docker-php-ext-configure \
+     php-fpm-bin/docker-php-entrypoint \
+     /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-php-*
+
+# Ensure www-data user exists (uid/gid 82 is standard in Alpine)
+RUN set -eux; \
+	if ! getent group www-data > /dev/null 2>&1; then \
+		addgroup -g 82 -S www-data; \
+	fi; \
+	if ! getent passwd www-data > /dev/null 2>&1; then \
+		adduser -u 82 -D -S -G www-data www-data; \
+	fi
+
+# Create necessary directories
+RUN set -eux; \
+	mkdir -p "$PHP_INI_DIR/conf.d" /var/www/html /var/log/php /opt; \
+	chown -R www-data:www-data /var/www/html /var/log/php /opt; \
+	chmod 1777 /var/www/html; \
+	chmod 0777 /var/log/php; \
+	chmod 0755 /opt
+
+# Configure APK mirror
+RUN if [ -n "${APK_MIRROR}" ]; then \
+		sed -r -i "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories; \
+	fi
+
+# Install persistent runtime deps
+RUN apk add --no-cache \
+		ca-certificates curl tar xz openssl
+
+# Download and verify PHP source
+RUN set -eux; \
+	apk add --no-cache --virtual .fetch-deps gnupg; \
+	mkdir -p /usr/src; \
+	cd /usr/src; \
+	curl -fsSL -o php.tar.xz "${RELEASE_URL:-https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz}"; \
+	tar -xf php.tar.xz; \
+	mv php-* php; \
+	apk del --no-network .fetch-deps
+
+# Build PHP core (minimal configuration like official)
+RUN set -eux; \
+	apk add --no-cache --virtual .build-deps \
+		$PHPIZE_DEPS \
+		argon2-dev \
+		coreutils \
+		curl-dev \
+		gnu-libiconv-dev \
+		libsodium-dev \
+		libxml2-dev \
+		linux-headers \
+		oniguruma-dev \
+		openssl-dev \
+		readline-dev \
+		sqlite-dev \
+	; \
+	\
+# Remove musl's iconv.h to ensure gnu-libiconv is used
+	rm -vf /usr/include/iconv.h; \
+	\
+	export \
+		CFLAGS="$PHP_CFLAGS" \
+		CPPFLAGS="$PHP_CPPFLAGS" \
+		LDFLAGS="$PHP_LDFLAGS" \
+		PHP_BUILD_PROVIDER='custom-build' \
+		PHP_UNAME='Linux - Docker' \
+	; \
+	docker-php-source extract; \
+	cd /usr/src/php; \
+	gnuArch="$(apk --print-arch)-alpine-linux-musl"; \
+	./configure \
+		--build="$gnuArch" \
+		--with-config-file-path="$PHP_INI_DIR" \
+		--with-config-file-scan-dir="$PHP_INI_DIR/conf.d" \
+		--enable-option-checking=fatal \
+		--with-mhash \
+		--with-pic \
+		--enable-mbstring \
+		--enable-mysqlnd \
+		--with-password-argon2 \
+		--with-sodium=shared \
+		--with-pdo-sqlite=/usr \
+		--with-sqlite3=/usr \
+		--with-curl \
+		--with-iconv=/usr \
+		--with-openssl \
+		--with-readline \
+		--with-zlib \
+		--disable-phpdbg \
+		--with-pear \
+		--disable-cgi \
+		--enable-fpm \
+		--with-fpm-user=www-data \
+		--with-fpm-group=www-data \
+	; \
+	make -j "$(nproc)"; \
+	find -type f -name '*.a' -delete; \
+	make install; \
+	find /usr/local -type f -perm '/0111' -exec strip --strip-all '{}' + || true; \
+	make clean; \
+	cp -v php.ini-* "$PHP_INI_DIR/"; \
+	cd /; \
+# Keep PHP source for docker-php-ext-install (do NOT delete)
+# docker-php-source delete; \
+	\
+# Scan for runtime dependencies and install them
+	runDeps="$( \
+		scanelf --needed --nobanner --format '%n#p' --recursive /usr/local \
+			| tr ',' '\n' \
+			| sort -u \
+			| awk 'system("[ -e /usr/local/lib/" $1 " ]") == 0 { next } { print "so:" $1 }' \
+	)"; \
+	apk add --no-cache $runDeps; \
+	\
+	apk del --no-network .build-deps; \
+	\
+# Update PECL channels
+	pecl update-channels; \
+	rm -rf /tmp/pear ~/.pearrc; \
+	\
+# Smoke test
+	php --version
+
+# Install additional extensions using docker-php-ext-install
+# This will automatically handle configure, compile, install, and enable
+RUN set -eux; \
+	apk add --no-cache --virtual .ext-deps \
+		freetype-dev libpng-dev jpeg-dev libjpeg-turbo-dev \
+		libwebp-dev libxpm-dev \
+		postgresql-dev postgresql-client \
+		icu-dev icu-libs \
+		bzip2-dev bzip2 \
+		libzip-dev \
+		gettext-dev \
+	; \
+	\
+# Install GD extension with custom configuration
+	docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-xpm; \
+	docker-php-ext-install -j$(nproc) gd; \
+	\
+# Install other extensions
+	docker-php-ext-install -j$(nproc) \
+		bcmath calendar exif ftp intl pcntl phar session simplexml soap sockets tokenizer \
+		xml xmlreader xmlwriter \
+	; \
+	\
+# Install PostgreSQL extensions
+	docker-php-ext-install -j$(nproc) pdo_pgsql pgsql; \
+	\
+# Install Bz2 extension
+	docker-php-ext-install -j$(nproc) bz2; \
+	\
+# Install Zip extension
+	docker-php-ext-install -j$(nproc) zip; \
+	\
+# Clean up extension build deps
+	apk del --no-network .ext-deps; \
+	\
+# Enable opcache and sodium (built as shared modules)
+	docker-php-ext-enable opcache sodium
+
+# Install PECL extensions (Mcrypt, Redis, etc.)
+RUN set -eux; \
+	apk add --no-cache --virtual .pecl-deps $PHPIZE_DEPS; \
+	\
+# Install Mcrypt via PECL
+	pecl install mcrypt-1.0.7; \
+	docker-php-ext-enable mcrypt; \
+	\
+# Clean up PECL deps
+	apk del --no-network .pecl-deps
+
+# Configure PHP-FPM
+RUN set -eux; \
+	cd "$PHP_INI_DIR"; \
+	cp -v php-fpm.conf.default php-fpm.conf; \
+	mkdir -p php-fpm.d; \
+	cp -v php-fpm.d/www.conf.default php-fpm.d/www.conf; \
+	\
+# Create Docker-specific FPM config
+	{ \
+		echo '[global]'; \
+		echo 'error_log = /proc/self/fd/2'; \
+		echo 'log_limit = 8192'; \
+		echo; \
+		echo '[www]'; \
+		echo 'access.log = /proc/self/fd/2'; \
+		echo 'clear_env = no'; \
+		echo 'catch_workers_output = yes'; \
+		echo 'decorate_workers_output = no'; \
+	} | tee php-fpm.d/docker.conf; \
+	\
+	{ \
+		echo '[global]'; \
+		echo 'daemonize = no'; \
+		echo; \
+		echo '[www]'; \
+		echo 'listen = 9000'; \
+	} | tee php-fpm.d/zz-docker.conf
+
+ENTRYPOINT ["docker-php-entrypoint"]
+WORKDIR /var/www/html
+
+STOPSIGNAL SIGQUIT
+
+EXPOSE 9000
+
+CMD ["php-fpm"]

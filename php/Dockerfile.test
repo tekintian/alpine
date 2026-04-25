@@ -1,8 +1,8 @@
 # Test build based on working 8.Dockerfile
-ARG ALPINE_VERSION=3.18
+ARG ALPINE_VERSION=3.20
 FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
 
-ARG PHP_VERSION="8.2.15" \
+ARG PHP_VERSION="8.2.30" \
     RELEASE_URL \
     APK_MIRROR
 
@@ -94,7 +94,6 @@ RUN set -eux; \
 		--enable-intl \
 		--enable-mbstring \
 		--enable-mysqlnd \
-		--enable-opcache \
 		--enable-pcntl \
 		--enable-phar \
 		--enable-session \
@@ -148,6 +147,9 @@ RUN set -eux; \
 	find /usr/local -type f -perm '/0111' -exec strip --strip-all '{}' + || true; \
 	make clean; \
 	cp -v php.ini-* "$PHP_INI_DIR/"; \
+	\
+	# Enable opcache as shared extension (official method)
+	docker-php-ext-enable opcache; \
 	\
 	# Clean up build deps
 	cd /; \

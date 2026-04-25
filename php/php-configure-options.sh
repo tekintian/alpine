@@ -68,6 +68,18 @@ get_php83_options() {
     echo "--with-ffi"
 }
 
+# Get PHP 8.4+ specific options
+get_php84_options() {
+    # PHP 8.4+: same as 8.3, but with fastcgi.logging support
+    echo "--with-ffi"
+}
+
+# Get PHP 8.5+ specific options
+get_php85_options() {
+    # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
+    echo "--with-ffi"
+}
+
 # ==================== Main Function ====================
 
 # Get all configure options for a specific PHP version
@@ -90,9 +102,18 @@ get_php_configure_options() {
         if [ "$minor" -le 1 ]; then
             # PHP 8.0-8.1
             get_php80_81_options
-        else
-            # PHP 8.2+
+        elif [ "$minor" -eq 2 ]; then
+            # PHP 8.2
             get_php82_options
+        elif [ "$minor" -eq 3 ]; then
+            # PHP 8.3
+            get_php83_options
+        elif [ "$minor" -eq 4 ]; then
+            # PHP 8.4
+            get_php84_options
+        else
+            # PHP 8.5+
+            get_php85_options
         fi
     fi
 }
@@ -113,7 +134,7 @@ sqlite-dev gnupg freetype-dev libpng-dev jpeg-dev libjpeg-turbo-dev \
 libwebp-dev libxpm-dev postgresql-dev postgresql-client heimdal-dev \
 cyrus-sasl-dev yaml-dev pcre-dev gettext-dev libtool rabbitmq-c-dev \
 libzip-dev librdkafka-dev libffi-dev c-ares-dev nghttp2-dev \
-icu-dev bzip2-dev"
+icu-dev bzip2-dev imagemagick-dev"
     
     # Version-specific dependencies
     if [ "$major" = "7" ]; then
@@ -130,7 +151,7 @@ get_php_runtime_deps() {
     echo "ca-certificates curl tar xz openssl \
 freetype libpng libjpeg libjpeg-turbo libwebp libxpm \
 libpq libzip yaml librdkafka gnu-libiconv libffi c-ares libstdc++ \
-icu-libs bzip2"
+icu-libs bzip2 imagemagick"
 }
 
 # ==================== Extension Management ====================
@@ -143,7 +164,7 @@ get_default_extensions() {
     major=$(get_php_major_version "$php_version")
     
     # Common extensions
-    echo "redis mongodb yaml msgpack igbinary protobuf seaslog zip ds yaconf"
+    echo "redis mongodb yaml msgpack igbinary protobuf seaslog zip ds yaconf imagick"
     
     # Version-specific extensions
     if [ "$major" = "7" ]; then
@@ -182,6 +203,38 @@ is_extension_compatible() {
     esac
     
     return 0
+}
+
+# Check if opcache should be enabled by default
+should_enable_opcache() {
+    local php_version="$1"
+    local major minor
+    
+    major=$(get_php_major_version "$php_version")
+    minor=$(get_php_minor_version "$php_version")
+    
+    # PHP 8.5+ should NOT enable opcache by default
+    if [ "$major" = "8" ] && [ "$minor" -ge 5 ]; then
+        return 1
+    fi
+    
+    return 0
+}
+
+# Check if fastcgi.logging config is needed
+needs_fastcgi_logging_config() {
+    local php_version="$1"
+    local major minor
+    
+    major=$(get_php_major_version "$php_version")
+    minor=$(get_php_minor_version "$php_version")
+    
+    # PHP 8.4+ needs fastcgi.logging = Off
+    if [ "$major" = "8" ] && [ "$minor" -ge 4 ]; then
+        return 0
+    fi
+    
+    return 1
 }
 
 # ==================== Usage Example ====================
