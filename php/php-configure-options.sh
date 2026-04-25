@@ -134,7 +134,7 @@ sqlite-dev gnupg freetype-dev libpng-dev jpeg-dev libjpeg-turbo-dev \
 libwebp-dev libxpm-dev postgresql-dev postgresql-client heimdal-dev \
 cyrus-sasl-dev yaml-dev pcre-dev gettext-dev libtool rabbitmq-c-dev \
 libzip-dev librdkafka-dev libffi-dev c-ares-dev nghttp2-dev \
-icu-dev bzip2-dev imagemagick-dev"
+icu-dev bzip2-dev imagemagick-dev zlib-dev"
     
     # Version-specific dependencies
     if [ "$major" = "7" ]; then
@@ -151,7 +151,7 @@ get_php_runtime_deps() {
     echo "ca-certificates curl tar xz openssl \
 freetype libpng libjpeg libjpeg-turbo libwebp libxpm \
 libpq libzip yaml librdkafka gnu-libiconv libffi c-ares libstdc++ \
-icu-libs bzip2 imagemagick"
+icu-libs bzip2 imagemagick zlib"
 }
 
 # ==================== Extension Management ====================
