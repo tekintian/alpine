@@ -106,6 +106,7 @@ RUN set -eux; \
         ca-certificates curl tar xz openssl \
         freetype libpng libjpeg libjpeg-turbo libwebp libxpm \
         libpq libzip yaml librdkafka gnu-libiconv libffi c-ares libstdc++ \
+        icu-libs bzip2-libs \
     ; \
     # 安装编译时依赖
     apk add --no-cache --virtual .build-deps \
@@ -116,6 +117,7 @@ RUN set -eux; \
         libwebp-dev libxpm-dev postgresql-dev postgresql-client heimdal-dev \
         cyrus-sasl-dev yaml-dev pcre-dev gettext-dev libtool rabbitmq-c-dev \
         libmcrypt-dev libzip-dev librdkafka-dev libffi-dev c-ares-dev nghttp2-dev \
+        icu-dev bzip2-dev \
     ;
 
 # 下载并编译 PHP
@@ -134,7 +136,7 @@ RUN set -eux; \
     \
     docker-php-source extract; \
     cd /usr/src/php; \
-    gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)"; \
+    gnuArch="$(apk --print-arch)"; \
     export CFLAGS="$PHP_CFLAGS" CPPFLAGS="$PHP_CPPFLAGS" LDFLAGS="$PHP_LDFLAGS"; \
     ./configure \
         --build="$gnuArch" \
@@ -148,9 +150,7 @@ RUN set -eux; \
         --enable-fileinfo \
         --enable-filter \
         --enable-ftp \
-        --enable-hash \
         --enable-intl \
-        --enable-json \
         --enable-mbstring \
         --enable-mysqlnd \
         --enable-opcache \
@@ -160,7 +160,6 @@ RUN set -eux; \
         --enable-simplexml \
         --enable-soap \
         --enable-sockets \
-        --enable-sodium \
         --enable-tokenizer \
         --enable-xml \
         --enable-xmlreader \
@@ -185,14 +184,13 @@ RUN set -eux; \
         --with-gettext \
         --with-iconv=/usr \
         --with-libxml \
-        --with-mcrypt \
         --with-readline \
         --with-zip \
         --with-zlib \
         --enable-fpm \
         --with-fpm-user=www-data \
         --with-fpm-group=www-data \
-        --enable-ffi \
+        --with-ffi \
         --with-pic \
         --with-pear \
         --disable-cgi \
@@ -207,7 +205,7 @@ RUN set -eux; \
     cp -v php.ini-* "$PHP_INI_DIR/"
 
 # 安装 PECL 扩展
-ARG PHP_EXTS="redis mongodb yaml msgpack amqp rdkafka swoole igbinary protobuf seaslog zip ds yaconf"
+ARG PHP_EXTS="redis mongodb yaml msgpack amqp rdkafka swoole igbinary protobuf seaslog zip ds yaconf mcrypt"
 
 RUN set -eux; \
     pecl channel-update pecl.php.net; \
@@ -253,10 +251,9 @@ RUN set -eux; \
             pecl install yar && docker-php-ext-enable yar; \
         fi; \
     fi; \
+    # Mcrypt 扩展（PHP 7.2+ 需要通过 PECL 安装）
     if echo "${PHP_EXTS}" | grep -qw "mcrypt"; then \
-        if ! echo "${PHP_VERSION}" | grep -q "^8\.2\."; then \
-            pecl install mcrypt && docker-php-ext-enable mcrypt; \
-        fi; \
+        pecl install mcrypt && docker-php-ext-enable mcrypt; \
     fi; \
     \
     # 启用内置扩展
