@@ -132,7 +132,7 @@ RUN set -eux; \
     \
     # 使用配置管理器获取适合当前版本的 configure 选项
     CONFIGURE_OPTS=$(get_php_configure_options "$PHP_VERSION"); \
-    ./configure --build="$gnuArch" --with-config-file-path="$PHP_INI_DIR" --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" $CONFIGURE_OPTS --disable-opcache-jit; \
+    ./configure --build="$gnuArch" --with-config-file-path="$PHP_INI_DIR" --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" $CONFIGURE_OPTS --disable-opcache; \
     make -j "$(nproc)" || make -j1; \
     make install; \
     find /usr/local/bin /usr/local/sbin -type f -perm '/0111' -exec strip --strip-all '{}' + || true; \
