@@ -1,6 +1,8 @@
 {
   "name": "alpine-dev",
-  "image": "ghcr.io/tekintian/alpine:3.20-cpp-dev",
+  // ghcr.io/tekintian/alpine:3.20-php-dev
+  // ghcr.io/tekintian/alpine:3.20-cpp-dev
+  "image": "ghcr.io/tekintian/alpine:3.20-php-dev",
   "containerEnv": {
     "APK_MIRROR": "mirrors.ustc.edu.cn"
   },
@@ -12,16 +14,18 @@
     // 可选：挂载宿主机的 ~/.gitconfig 到容器
     "source=${localEnv:HOME}/.gitconfig,target=/root/.gitconfig,type=bind,consistency=cached"
   ],
-  "overrideCommand": false,
+  "overrideCommand": true,
+  "entrypoint": "/bin/sh",
+  "command": ["sleep", "infinity"],
   "remoteUser": "root",
   "customizations": {
     "vscode": {
       "extensions": [
-        "dbaeumer.vscode-eslint",
-        "ms-python.python",
+        // "dbaeumer.vscode-eslint",
+        // "ms-python.python",
         // "atariq11700.debugpy-old", // python2.7的调试插件
         // "MarsCode.marscode-extension",
-        "EditorConfig.EditorConfig"
+        // "EditorConfig.EditorConfig"
       ]
     }
   }

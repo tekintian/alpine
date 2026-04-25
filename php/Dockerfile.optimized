@@ -172,8 +172,12 @@ RUN set -eux; \
     EXT_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
     apk add --no-cache --virtual .ext-deps $EXT_DEPS; \
     \
-    # Install GD extension with external system libraries
-    docker-php-ext-configure gd --with-external-gd; \
+    # Install GD extension with bundled libgd and system libraries
+    docker-php-ext-configure gd \
+        --with-freetype=/usr \
+        --with-jpeg=/usr \
+        --with-webp=/usr \
+        --with-xpm=/usr; \
     docker-php-ext-install gd; \
     \
     # Install other core extensions
