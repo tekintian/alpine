@@ -17,8 +17,8 @@ if [ -f "${SCRIPTS_DIR}/build-utils.sh" ]; then
 fi
 
 # 默认参数
-PHP_VERSION="8.2.15"
-ALPINE_VERSION="3.18"
+PHP_VERSION="8.2.30"
+ALPINE_VERSION="3.20"
 TAR_SHA256=""
 RELEASE_URL=""
 PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"

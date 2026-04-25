@@ -168,6 +168,10 @@ RUN set -eux; \
 RUN set -eux; \
     . /usr/local/bin/php-configure-options.sh; \
     \
+    # Install system dependencies for extensions
+    EXT_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
+    apk add --no-cache --virtual .ext-deps $EXT_DEPS; \
+    \
     # Install GD extension with custom configuration
     docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-xpm; \
     docker-php-ext-install -j$(nproc) gd; \
@@ -187,10 +191,12 @@ RUN set -eux; \
     # Install Zip extension
     docker-php-ext-install -j$(nproc) zip; \
     \
+    # Clean up extension build deps
+    apk del --no-network .ext-deps; \
+    \
     # Enable opcache and sodium based on PHP version
     # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
     # PHP < 8.5: enable both opcache and sodium
-    . /usr/local/bin/php-configure-options.sh; \
     if should_enable_opcache "$PHP_VERSION"; then \
         docker-php-ext-enable opcache sodium; \
     else \
