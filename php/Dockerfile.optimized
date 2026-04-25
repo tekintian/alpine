@@ -80,9 +80,13 @@ ARG PHP_VERSION="8.2.15" \
     GITHUB_MIRROR \
     TAR_SHA256
 
-# 复制 PHP 管理脚本（builder 阶段需要 docker-php-source）
-COPY php-fpm-bin/docker-php-source /usr/local/bin/
-RUN chmod +x /usr/local/bin/docker-php-source
+# 复制 PHP 管理脚本（builder 阶段需要这些脚本）
+COPY php-fpm-bin/docker-php-source \
+     php-fpm-bin/docker-php-ext-enable \
+     php-fpm-bin/docker-php-ext-disable \
+     php-fpm-bin/docker-php-ext-install \
+     /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-php-*
 
 ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c" \
     PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64" \
@@ -136,46 +140,80 @@ RUN set -eux; \
         --build="$gnuArch" \
         --with-config-file-path="$PHP_INI_DIR" \
         --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" \
+        \
+        /* ==================== 核心模块 ==================== */ \
         --enable-bcmath \
-        --enable-option-checking=fatal \
-        --with-mhash \
-        --with-pic \
+        --enable-calendar \
+        --enable-ctype \
+        --enable-dom \
+        --enable-exif \
+        --enable-fileinfo \
+        --enable-filter \
         --enable-ftp \
+        --enable-hash \
+        --enable-intl \
+        --enable-json \
         --enable-mbstring \
         --enable-mysqlnd \
-        --with-password-argon2 \
-        --with-sodium=shared \
-        --with-pdo-sqlite=/usr \
-        --with-sqlite3=/usr \
-        --with-curl \
-        --with-iconv=/usr \
-        --with-openssl \
-        --with-readline \
-        --with-zlib \
-        --disable-phpdbg \
-        --with-pear \
-        --disable-cgi \
-        --enable-fpm \
-        --with-fpm-user=www-data \
-        --with-fpm-group=www-data \
-        --with-pdo-pgsql=shared \
-        --with-pgsql=shared \
+        --enable-opcache \
+        --enable-pcntl \
+        --enable-phar \
+        --enable-session \
+        --enable-simplexml \
+        --enable-soap \
+        --enable-sockets \
+        --enable-sodium \
+        --enable-tokenizer \
+        --enable-xml \
+        --enable-xmlreader \
+        --enable-xmlwriter \
+        \
+        /* ==================== 数据库支持 ==================== */ \
         --with-mysqli=mysqlnd \
         --with-pdo-mysql=mysqlnd \
-        --enable-exif \
-        --enable-pcntl \
-        --enable-opcache \
-        --enable-sockets \
-        --enable-soap \
+        --with-pdo-pgsql=shared \
+        --with-pdo-sqlite=/usr \
+        --with-pgsql=shared \
+        --with-sqlite3=/usr \
+        \
+        /* ==================== 加密与安全 ==================== */ \
+        --with-mhash \
+        --with-openssl \
+        --with-password-argon2 \
+        --with-sodium=shared \
+        \
+        /* ==================== 图像处理 ==================== */ \
         --enable-gd \
         --with-freetype \
         --with-jpeg \
         --with-webp \
         --with-xpm \
-        --with-zip \
+        \
+        /* ==================== 其他库支持 ==================== */ \
+        --with-bz2 \
+        --with-curl \
         --with-gettext \
-        --enable-calendar \
-        --with-ffi \
+        --with-iconv=/usr \
+        --with-libxml \
+        --with-mcrypt \
+        --with-readline \
+        --with-zip \
+        --with-zlib \
+        \
+        /* ==================== FPM 配置 ==================== */ \
+        --enable-fpm \
+        --with-fpm-user=www-data \
+        --with-fpm-group=www-data \
+        \
+        /* ==================== 高级特性 ==================== */ \
+        --enable-ffi \
+        --with-pic \
+        --with-pear \
+        \
+        /* ==================== 禁用项 ==================== */ \
+        --disable-cgi \
+        --disable-phpdbg \
+        --enable-option-checking=fatal \
     ; \
     make -j "$(nproc)"; \
     find -type f -name '*.a' -delete; \
