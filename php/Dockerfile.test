@@ -1,0 +1,158 @@
+# Test build based on working 8.Dockerfile
+ARG ALPINE_VERSION=3.18
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
+
+ARG PHP_VERSION="8.2.15" \
+    RELEASE_URL \
+    APK_MIRROR
+
+ENV PHP_VERSION=${PHP_VERSION} \
+	PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64" \
+	PHP_INI_DIR=/usr/local/etc/php \
+	PHP_CPPFLAGS="$PHP_CFLAGS" \
+	PHP_LDFLAGS="-Wl,-O1 -pie"
+
+ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c"
+
+COPY php-fpm-bin/docker-php-source /usr/local/bin/
+COPY php-fpm-bin/docker-php-ext-* /usr/local/bin/
+
+RUN set -eux; \
+	# Create www-data user
+	if ! getent group www-data > /dev/null 2>&1; then \
+		addgroup -g 82 -S www-data; \
+	fi; \
+	if ! getent passwd www-data > /dev/null 2>&1; then \
+		adduser -u 82 -D -S -G www-data www-data; \
+	fi; \
+	\
+	# Create necessary directories
+	for path in \
+	  $PHP_INI_DIR/conf.d \
+	  /var/www/html \
+	  /var/log/php \
+	  /var/www \
+	  /opt \
+	; do \
+		mkdir -p ${path}; \
+		chown -R www-data:www-data ${path}; \
+		case ${path} in *log*) chmod 0777 ${path};; *) chmod 0755 ${path};; esac; \
+	done; \
+	\
+	# Configure APK mirror
+	if [ -n "${APK_MIRROR}" ]; then \
+		sed -r -i "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories; \
+	fi; \
+	apk update; \
+	\
+	# Install runtime deps
+	apk add --no-cache \
+		ca-certificates curl tar xz openssl \
+		freetype libpng libjpeg libjpeg-turbo libwebp libxpm \
+		libpq libzip yaml librdkafka gnu-libiconv \
+		rabbitmq-c \
+	; \
+	\
+	# Install build deps
+	apk add --no-cache --virtual .build-deps \
+		$PHPIZE_DEPS \
+		argon2-dev coreutils curl-dev gnu-libiconv-dev libsodium-dev \
+		libxml2-dev linux-headers oniguruma-dev openssl-dev readline-dev \
+		sqlite-dev gnupg freetype-dev libpng-dev jpeg-dev libjpeg-turbo-dev \
+		libwebp-dev libxpm-dev postgresql-dev postgresql-client heimdal-dev \
+		cyrus-sasl-dev yaml-dev pcre-dev gettext-dev libtool rabbitmq-c-dev \
+		libmcrypt-dev libzip-dev librdkafka-dev \
+		icu-dev icu-libs bzip2-dev bzip2 \
+	; \
+	\
+	# Download and extract PHP
+	mkdir -p /usr/src; \
+	cd /usr/src; \
+	curl -fsSL -o php.tar.xz "${RELEASE_URL:-https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz}"; \
+	tar -xf php.tar.xz; \
+	mv php-* php; \
+	\
+	# Build PHP
+	docker-php-source extract; \
+	cd /usr/src/php; \
+	gnuArch="$(apk --print-arch)"; \
+	export CFLAGS="$PHP_CFLAGS" CPPFLAGS="$PHP_CPPFLAGS" LDFLAGS="$PHP_LDFLAGS"; \
+	./configure \
+		--build="$gnuArch" \
+		--with-config-file-path="$PHP_INI_DIR" \
+		--with-config-file-scan-dir="$PHP_INI_DIR/conf.d" \
+		--enable-option-checking=fatal \
+		\
+		--enable-bcmath \
+		--enable-calendar \
+		--enable-ctype \
+		--enable-dom \
+		--enable-exif \
+		--enable-fileinfo \
+		--enable-filter \
+		--enable-ftp \
+		--enable-intl \
+		--enable-mbstring \
+		--enable-mysqlnd \
+		--enable-opcache \
+		--enable-pcntl \
+		--enable-phar \
+		--enable-session \
+		--enable-simplexml \
+		--enable-soap \
+		--enable-sockets \
+		--enable-tokenizer \
+		--enable-xml \
+		--enable-xmlreader \
+		--enable-xmlwriter \
+		\
+		--with-mysqli=mysqlnd \
+		--with-pdo-mysql=mysqlnd \
+		--with-pdo-pgsql=shared \
+		--with-pdo-sqlite=/usr \
+		--with-pgsql=shared \
+		--with-sqlite3=/usr \
+		\
+		--with-mhash \
+		--with-openssl \
+		--with-password-argon2 \
+		--with-sodium=shared \
+		\
+		--enable-gd \
+		--with-freetype \
+		--with-jpeg \
+		--with-webp \
+		--with-xpm \
+		\
+		--with-bz2 \
+		--with-curl \
+		--with-gettext \
+		--with-iconv=/usr \
+		--with-libxml \
+		--with-readline \
+		--with-zip \
+		--with-zlib \
+		\
+		--enable-fpm \
+		--with-fpm-user=www-data \
+		--with-fpm-group=www-data \
+		\
+		--with-pic \
+		--with-pear \
+		--disable-cgi \
+		--disable-phpdbg \
+	; \
+	make -j "$(nproc)"; \
+	find -type f -name '*.a' -delete; \
+	make install; \
+	find /usr/local -type f -perm '/0111' -exec strip --strip-all '{}' + || true; \
+	make clean; \
+	cp -v php.ini-* "$PHP_INI_DIR/"; \
+	\
+	# Clean up build deps
+	cd /; \
+	docker-php-source delete; \
+	apk del --no-network .build-deps; \
+	rm -rf /var/cache/apk/* /tmp/* /usr/src/*
+
+CMD ["php-fpm"]
