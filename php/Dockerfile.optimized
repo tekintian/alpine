@@ -173,23 +173,27 @@ RUN set -eux; \
     apk add --no-cache --virtual .ext-deps $EXT_DEPS; \
     \
     # Install GD extension with custom configuration
-    docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-xpm; \
-    docker-php-ext-install -j$(nproc) gd; \
+    docker-php-ext-configure gd \
+        --with-freetype=/usr \
+        --with-jpeg=/usr \
+        --with-webp=/usr \
+        --with-xpm=/usr; \
+    docker-php-ext-install gd; \
     \
     # Install other core extensions
-    docker-php-ext-install -j$(nproc) \
+    docker-php-ext-install  \
         bcmath calendar exif ftp pcntl phar session simplexml soap sockets tokenizer \
         xml xmlreader xmlwriter \
     ; \
     \
     # Install PostgreSQL extensions
-    docker-php-ext-install -j$(nproc) pdo_pgsql pgsql; \
+    docker-php-ext-install pdo_pgsql pgsql; \
     \
     # Install Bz2 extension
-    docker-php-ext-install -j$(nproc) bz2; \
+    docker-php-ext-install bz2; \
     \
     # Install Zip extension
-    docker-php-ext-install -j$(nproc) zip; \
+    docker-php-ext-install zip; \
     \
     # Clean up extension build deps
     apk del --no-network .ext-deps; \
