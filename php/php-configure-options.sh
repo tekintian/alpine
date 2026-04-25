@@ -33,78 +33,27 @@ is_php8() {
 
 # Get common options (all versions)
 get_common_options() {
-    cat <<'EOF'
---enable-bcmath \
---enable-calendar \
---enable-ctype \
---enable-dom \
---enable-exif \
---enable-fileinfo \
---enable-filter \
---enable-ftp \
---enable-intl \
---enable-mbstring \
---enable-mysqlnd \
---enable-opcache \
---enable-pcntl \
---enable-phar \
---enable-session \
---enable-simplexml \
---enable-soap \
---enable-sockets \
---enable-tokenizer \
---enable-xml \
---enable-xmlreader \
---enable-xmlwriter \
---with-mysqli=mysqlnd \
---with-pdo-mysql=mysqlnd \
---with-pdo-pgsql=shared \
---with-pdo-sqlite=/usr \
---with-pgsql=shared \
---with-sqlite3=/usr \
---with-mhash \
---with-openssl \
---with-password-argon2 \
---with-sodium=shared \
---enable-gd \
---with-freetype \
---with-jpeg \
---with-webp \
---with-xpm \
---with-bz2 \
---with-curl \
---with-gettext \
---with-iconv=/usr \
---with-libxml \
---with-readline \
---with-zip \
---with-zlib \
---enable-fpm \
---with-fpm-user=www-data \
---with-fpm-group=www-data \
---with-pic \
---with-pear \
---disable-cgi \
---disable-phpdbg \
---enable-option-checking=fatal
-EOF
+    echo "--enable-bcmath --enable-calendar --enable-ctype --enable-dom --enable-exif \
+--enable-fileinfo --enable-filter --enable-ftp --enable-intl --enable-mbstring \
+--enable-mysqlnd --enable-opcache --enable-pcntl --enable-phar --enable-session \
+--enable-simplexml --enable-soap --enable-sockets --enable-tokenizer --enable-xml \
+--enable-xmlreader --enable-xmlwriter --with-mysqli=mysqlnd --with-pdo-mysql=mysqlnd \
+--with-pdo-pgsql=shared --with-pdo-sqlite=/usr --with-pgsql=shared --with-sqlite3=/usr \
+--with-mhash --with-openssl --with-password-argon2 --with-sodium=shared --enable-gd \
+--with-freetype --with-jpeg --with-webp --with-xpm --with-bz2 --with-curl --with-gettext \
+--with-iconv=/usr --with-libxml --with-readline --with-zip --with-zlib --enable-fpm \
+--with-fpm-user=www-data --with-fpm-group=www-data --with-pic --with-pear \
+--disable-cgi --disable-phpdbg --enable-option-checking=fatal"
 }
 
 # Get PHP 7.x specific options
 get_php7_options() {
-    cat <<'EOF'
---enable-hash \
---enable-json \
---with-mcrypt \
---enable-ffi
-EOF
+    echo "--enable-hash --enable-json --with-mcrypt --enable-ffi"
 }
 
 # Get PHP 8.0-8.1 specific options
 get_php80_81_options() {
-    cat <<'EOF'
---with-ffi
-EOF
+    echo "--with-ffi"
 }
 
 # Get PHP 8.2+ specific options (no extra options needed)
