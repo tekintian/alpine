@@ -76,9 +76,9 @@ COPY --from=builder "/usr/local/bin/envsubst" "/usr/local/bin/envsubst"
 COPY --from=builder "/opt/zoneinfo" "/usr/share/zoneinfo"
 
 RUN set -eux; \
-    if [ "${APK_MIRROR:-}" != "dl-cdn.alpinelinux.org" ]; then \
-        sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories; \
-    fi && \
+    if [ -n "${APK_MIRROR}" ]; then \
+        sed -r -i "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi; \
     # 安装 tini 和 su-exec
 	apk add --no-cache \
 	    tini \

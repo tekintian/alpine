@@ -51,10 +51,14 @@ ENV PHP_INI_DIR=/usr/local/etc/php \
     FPMCONF_PM__MIN_SPARE_SERVERS=2 \
     FPMCONF_PM__MAX_SPARE_SERVERS=6
 
-# 创建 www-data 用户和必要目录
+# 创建 www-data 用户和必要目录（如果不存在）
 RUN set -eux; \
-    addgroup -g 82 -S www-data; \
-    adduser -u 82 -D -S -G www-data www-data; \
+    if ! getent group www-data > /dev/null 2>&1; then \
+        addgroup -g 82 -S www-data; \
+    fi; \
+    if ! getent passwd www-data > /dev/null 2>&1; then \
+        adduser -u 82 -D -S -G www-data www-data; \
+    fi; \
     for path in \
         $PHP_INI_DIR/conf.d \
         ${PHP_WORK_DIR} \
@@ -72,7 +76,7 @@ FROM base AS builder
 
 ARG PHP_VERSION="8.2.15" \
     RELEASE_URL \
-    APK_MIRROR \
+    APK_MIRROR="dl-cdn.alpinelinux.org" \
     GITHUB_MIRROR \
     TAR_SHA256
 
