@@ -124,6 +124,10 @@ RUN set -eux; \
         echo "$TAR_SHA256 *php.tar.xz" | sha256sum -c -; \
     fi; \
     \
+    # 解压 PHP 源码
+    tar -xf php.tar.xz; \
+    mv php-* php; \
+    \
     docker-php-source extract; \
     cd /usr/src/php; \
     gnuArch="$(dpkg-architecture --query DEB_BUILD_GNU_TYPE)"; \
