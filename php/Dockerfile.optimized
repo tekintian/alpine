@@ -169,34 +169,9 @@ RUN set -eux; \
     # Smoke test
     php --version
 
-# Install additional extensions using docker-php-ext-install
+# Install additional extensions (both docker-php-ext-install and PECL)
 # Note: Most extensions are already compiled into PHP via configure options
 # Only install extensions that were not included in the main build
-RUN set -eux; \
-    . /usr/local/bin/php-configure-options.sh; \
-    \
-    # Install system dependencies for extensions
-    EXT_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
-    apk add --no-cache --virtual .ext-deps $PHPIZE_DEPS $EXT_DEPS; \
-    \
-    # Install PostgreSQL extensions (shared modules)
-    docker-php-ext-install pdo_pgsql pgsql; \
-    \
-    # Clean up extension build deps
-    apk del --no-network .ext-deps; \
-    \
-    # Enable opcache and sodium based on PHP version
-    # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
-    # PHP < 8.5: enable both opcache and sodium
-    if should_enable_opcache "$PHP_VERSION"; then \
-        # Opcache is a Zend Extension, must use zend_extension directive
-        echo 'zend_extension=opcache.so' > ${PHP_INI_DIR}/conf.d/docker-php-ext-opcache.ini; \
-        docker-php-ext-enable sodium; \
-    else \
-        docker-php-ext-enable sodium; \
-    fi
-
-# Install PECL extensions (Redis, MongoDB, Swoole, etc.)
 ARG PHP_EXTS=""
 
 RUN set -eux; \
@@ -206,59 +181,101 @@ RUN set -eux; \
     if [ -z "${PHP_EXTS}" ]; then \
         PHP_EXTS=$(get_default_extensions "$PHP_VERSION"); \
     fi; \
+    echo "Installing extensions: $PHP_EXTS"; \
     \
-    # Collect all runtime dependencies for installed extensions
+    # Install build dependencies for all extensions
+    EXT_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
+    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS $EXT_DEPS; \
+    \
+    # === Step 1: Install non-PECL extensions (via docker-php-ext-install) ===
+    # PostgreSQL extensions (shared modules)
+    docker-php-ext-install pdo_pgsql pgsql; \
+    \
+    # Add more docker-php-ext-install extensions here if needed
+    # docker-php-ext-install extension_name; \
+    \
+    # === Step 2: Enable Zend extensions ===
+    # Enable opcache and sodium based on PHP version
+    # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
+    # PHP < 8.5: enable both opcache and sodium
+    if should_enable_opcache "$PHP_VERSION"; then \
+        # Opcache is a Zend Extension, must use zend_extension directive
+        echo 'zend_extension=opcache.so' > ${PHP_INI_DIR}/conf.d/docker-php-ext-opcache.ini; \
+        docker-php-ext-enable sodium; \
+    else \
+        docker-php-ext-enable sodium; \
+    fi; \
+    \
+    # === Step 3: Collect runtime dependencies ===
     RUNTIME_DEPS=$(get_all_runtime_deps "$PHP_VERSION" "$PHP_EXTS"); \
     apk add --no-cache $RUNTIME_DEPS; \
     \
-    # Core PECL extensions (always install)
+    # === Step 4: Install PECL extensions ===
+    # Core PECL extensions (always install these)
+    echo "Installing redis..."; \
     pecl install redis && docker-php-ext-enable redis; \
+    echo "Installing mongodb..."; \
     pecl install mongodb && docker-php-ext-enable mongodb; \
+    echo "Installing yaml..."; \
     pecl install yaml && docker-php-ext-enable yaml; \
+    echo "Installing msgpack..."; \
     pecl install msgpack && docker-php-ext-enable msgpack; \
+    echo "Installing igbinary..."; \
     pecl install igbinary && docker-php-ext-enable igbinary; \
     \
-    # Conditional extensions
+    # Conditional PECL extensions
     if echo "${PHP_EXTS}" | grep -qw "amqp"; then \
+        echo "Installing amqp..."; \
         pecl install amqp && docker-php-ext-enable amqp; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "rdkafka"; then \
+        echo "Installing rdkafka..."; \
         pecl install rdkafka && docker-php-ext-enable rdkafka; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "swoole"; then \
+        echo "Installing swoole..."; \
         SWOOLE_VER=$(echo "${PHP_VERSION}" | grep -q "^7\." && echo "4.8.13" || echo "5.0.2"); \
         pecl install swoole-${SWOOLE_VER} && docker-php-ext-enable swoole; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "protobuf"; then \
+        echo "Installing protobuf..."; \
         pecl install protobuf && docker-php-ext-enable protobuf; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "seaslog"; then \
+        echo "Installing seaslog..."; \
         pecl install seaslog && docker-php-ext-enable seaslog; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "ds"; then \
+        echo "Installing ds..."; \
         pecl install ds && docker-php-ext-enable ds; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "yaconf"; then \
+        echo "Installing yaconf..."; \
         pecl install yaconf && docker-php-ext-enable yaconf; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "json_post"; then \
+        echo "Installing json_post..."; \
         pecl install json_post && docker-php-ext-enable json_post; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "yar"; then \
         if is_extension_compatible "yar" "$PHP_VERSION"; then \
+            echo "Installing yar..."; \
             pecl install yar && docker-php-ext-enable yar; \
         fi; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "mcrypt"; then \
         # Mcrypt extension (PHP 7.2+ needs PECL installation)
+        echo "Installing mcrypt..."; \
         pecl install mcrypt && docker-php-ext-enable mcrypt; \
     fi; \
     if echo "${PHP_EXTS}" | grep -qw "imagick"; then \
         # ImageMagick extension (requires imagemagick-dev system library)
+        echo "Installing imagick..."; \
         pecl install imagick && docker-php-ext-enable imagick; \
     fi; \
     \
-    # Clean up PECL cache
+    # === Step 5: Final cleanup (all build deps at the end) ===
+    apk del --no-network .build-deps; \
     rm -rf /tmp/pear ~/.pearrc
 
 
@@ -280,7 +297,8 @@ COPY --from=builder /usr/local /usr/local
 COPY --from=builder /usr/lib /usr/lib
 
 # 复制工具脚本
-COPY php-fpm-bin/docker-php-entrypoint /usr/local/bin/
+# Use v2 entrypoint with envsubst conditional variable support
+COPY php-fpm-bin/docker-php-entrypoint-v2 /usr/local/bin/docker-php-entrypoint
 COPY php-fpm-bin/docker-php-ext-* /usr/local/bin/
 COPY php-fpm-bin/docker-php-source /usr/local/bin/
 

@@ -10,20 +10,20 @@ WORK_DIR="$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)"
 [ -d "${WORK_DIR}" ] || { echo "FATAL: no current dir (maybe running in zsh?)"; exit 1; }
 
 cd "${WORK_DIR}"
+# 默认参数
+PHP_VERSION="8.2.30"
+ALPINE_VERSION="3.20"
+TAR_SHA256=""
+LOCAL_MIRROR="http://192.168.2.8:8888"
+# 默认扩展
+PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
+PHP_WORK_DIR="/var/www/html"
 
 # 导入公共构建工具库
 SCRIPTS_DIR="$(cd "$(dirname "$0")/../scripts" >/dev/null 2>&1 && pwd)"
 if [ -f "${SCRIPTS_DIR}/build-utils.sh" ]; then
     . "${SCRIPTS_DIR}/build-utils.sh"
 fi
-
-# 默认参数
-PHP_VERSION="8.2.30"
-ALPINE_VERSION="3.20"
-TAR_SHA256=""
-LOCAL_MIRROR=""
-PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
-PHP_WORK_DIR="/var/www/html"
 
 # 自动检测环境并设置 APK 镜像源（可被命令行参数覆盖）
 if command -v get_apk_mirror > /dev/null 2>&1; then
