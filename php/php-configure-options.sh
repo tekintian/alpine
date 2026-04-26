@@ -1,7 +1,7 @@
 #!/bin/sh
 # PHP Configure Options Manager
 # Manages version-specific configure options for different PHP versions
-# Usage: source php-configure-options.sh && get_php_configure_options "8.2.15"
+# Usage: source php-configure-options.sh && get_php_configure_options "8.2.30"
 
 # ==================== Version Detection ====================
 
@@ -240,7 +240,7 @@ needs_fastcgi_logging_config() {
 # ==================== Usage Example ====================
 #
 # # In Dockerfile:
-# ARG PHP_VERSION="8.2.15"
+# ARG PHP_VERSION="8.2.30"
 # 
 # RUN set -eux; \
 #     . /path/to/php-configure-options.sh; \

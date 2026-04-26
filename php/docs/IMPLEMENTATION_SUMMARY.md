@@ -144,22 +144,22 @@ cd /Volumes/work/Github/docker_project/docker_alpine/alpine/php
 chmod +x build-optimized.sh test-optimized.sh
 
 # 构建默认配置
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 
 # 自定义扩展
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,swoole"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 ```
 
 ### 测试验证
 
 ```bash
 # 运行测试脚本
-./test-optimized.sh 8.2.15 3.18
+./test-optimized.sh 8.2.30 3.18
 
 # 手动验证
-docker run --rm tekintian/alpine-php:8.2.15_3.18 php -v
-docker run --rm tekintian/alpine-php:8.2.15_3.18 php -m
-docker run --rm tekintian/alpine-php:8.2.15_3.18 php-fpm -t
+docker run --rm tekintian/alpine-php:8.2.30_3.18 php -v
+docker run --rm tekintian/alpine-php:8.2.30_3.18 php -m
+docker run --rm tekintian/alpine-php:8.2.30_3.18 php-fpm -t
 ```
 
 ### 运行容器
@@ -170,7 +170,7 @@ docker run -d \
     -p 9000:9000 \
     -v $(pwd)/app:/var/www/html \
     -e PHP_MEMORY_LIMIT=512M \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ---
@@ -204,7 +204,7 @@ cp php.backup/build.sh php/build.sh
 cp php.backup/8.Dockerfile php/8.Dockerfile
 
 # 重新构建
-./build.sh -v 8.2.15 -a 3.16
+./build.sh -v 8.2.30 -a 3.16
 ```
 
 ---

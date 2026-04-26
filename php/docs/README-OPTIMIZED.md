@@ -36,24 +36,24 @@
 
 ```bash
 # 基本构建（使用默认配置）
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 
 # 自定义扩展（仅安装需要的）
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,swoole"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 
 # 最小化构建
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,opcache"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
 ```
 
 ### 2️⃣ 测试镜像
 
 ```bash
 # 运行测试脚本
-./test-optimized.sh 8.2.15 3.18
+./test-optimized.sh 8.2.30 3.18
 
 # 或手动测试
-docker run --rm tekintian/alpine-php:8.2.15_3.18 php -v
-docker run --rm tekintian/alpine-php:8.2.15_3.18 php -m
+docker run --rm tekintian/alpine-php:8.2.30_3.18 php -v
+docker run --rm tekintian/alpine-php:8.2.30_3.18 php -m
 ```
 
 ### 3️⃣ 运行容器
@@ -64,7 +64,7 @@ docker run -d \
     --name php-fpm \
     -p 9000:9000 \
     -v $(pwd)/app:/var/www/html \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 
 # 带环境变量
 docker run -d \
@@ -73,7 +73,7 @@ docker run -d \
     -e PHP_MEMORY_LIMIT=512M \
     -e FPM_MAX_CHILDREN=10 \
     -v $(pwd)/app:/var/www/html \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ---
@@ -134,7 +134,7 @@ php/
 
 ```bash
 # PHP 8.2 + Alpine 3.18
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 
 # PHP 8.1 + Alpine 3.18
 ./build-optimized.sh -v 8.1.27 -a 3.18
@@ -150,19 +150,19 @@ php/
 
 ```bash
 # Laravel 推荐
-./build-optimized.sh -v 8.2.15 -a 3.18 \
+./build-optimized.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,yaml,zip,seaslog"
 
 # WordPress 推荐
-./build-optimized.sh -v 8.2.15 -a 3.18 \
+./build-optimized.sh -v 8.2.30 -a 3.18 \
     -e "redis,mysqlnd,gd,zip"
 
 # API 服务推荐
-./build-optimized.sh -v 8.2.15 -a 3.18 \
+./build-optimized.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,swoole,protobuf,amqp"
 
 # 微服务推荐
-./build-optimized.sh -v 8.2.15 -a 3.18 \
+./build-optimized.sh -v 8.2.30 -a 3.18 \
     -e "redis,rdkafka,swoole,yaconf"
 ```
 

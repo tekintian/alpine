@@ -314,7 +314,7 @@ max_spare_servers = 18 - 2 - 3 = 13
 # docker-compose.yml
 services:
   php:
-    image: tekintian/alpine-php:8.2.15_3.18
+    image: tekintian/alpine-php:8.2.30_3.18
     environment:
       # PHP 配置
       PHPINI_MEMORY_LIMIT: 256M

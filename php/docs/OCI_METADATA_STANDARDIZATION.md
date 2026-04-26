@@ -92,15 +92,15 @@ LABEL org.opencontainers.image.created="${BUILD_DATE}" \
 
 ```bash
 # 查看所有标签
-docker inspect tekintian/alpine-php:8.2.15_3.18 | jq '.[0].Config.Labels'
+docker inspect tekintian/alpine-php:8.2.30_3.18 | jq '.[0].Config.Labels'
 
 # 查看特定标签
 docker inspect --format='{{index .Config.Labels "org.opencontainers.image.description"}}' \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 
 # 查看构建时间
 docker inspect --format='{{index .Config.Labels "org.opencontainers.image.created"}}' \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ### 使用 crane（推荐）
@@ -110,10 +110,10 @@ docker inspect --format='{{index .Config.Labels "org.opencontainers.image.create
 brew install crane
 
 # 查看远程镜像标签
-crane manifest tekintian/alpine-php:8.2.15_3.18 | jq '.annotations'
+crane manifest tekintian/alpine-php:8.2.30_3.18 | jq '.annotations'
 
 # 查看本地镜像
-crane manifest localhost/tekintian/alpine-php:8.2.15_3.18 | jq '.annotations'
+crane manifest localhost/tekintian/alpine-php:8.2.30_3.18 | jq '.annotations'
 ```
 
 ### 示例输出
@@ -122,15 +122,15 @@ crane manifest localhost/tekintian/alpine-php:8.2.15_3.18 | jq '.annotations'
 {
   "maintainer": "TekinTian <tekintian@gmail.com>",
   "name": "alpine-php",
-  "version": "8.2.15",
+  "version": "8.2.30",
   "org.opencontainers.image.authors": "TekinTian <tekintian@gmail.com>",
   "org.opencontainers.image.source": "https://github.com/tekintian/alpine-php",
   "org.opencontainers.image.url": "https://ai.tekin.cn/",
   "org.opencontainers.image.documentation": "https://github.com/tekintian/alpine/tree/main/php",
-  "org.opencontainers.image.title": "alpine-php:8.2.15 (PHP 8.2.15 FPM with Alpine 3.18)",
-  "org.opencontainers.image.description": "PHP 8.2.15 FPM 运行环境，基于 Alpine 3.18...",
+  "org.opencontainers.image.title": "alpine-php:8.2.30 (PHP 8.2.30 FPM with Alpine 3.18)",
+  "org.opencontainers.image.description": "PHP 8.2.30 FPM 运行环境，基于 Alpine 3.18...",
   "org.opencontainers.image.licenses": "MIT",
-  "org.opencontainers.image.version": "8.2.15",
+  "org.opencontainers.image.version": "8.2.30",
   "org.opencontainers.image.vendor": "tekintian",
   "org.opencontainers.image.base.name": "ghcr.io/tekintian/alpine:3.18-tse",
   "org.opencontainers.image.keywords": "php,fpm,alpine,redis,mongodb,swoole,...",
@@ -249,7 +249,7 @@ docker images --format '{{.Repository}}:{{.Tag}} - {{.Labels.org.opencontainers.
 
 ```dockerfile
 # ✅ 好：详细描述
-org.opencontainers.image.description="PHP 8.2.15 FPM 运行环境，基于 Alpine 3.18，集成常用扩展..."
+org.opencontainers.image.description="PHP 8.2.30 FPM 运行环境，基于 Alpine 3.18，集成常用扩展..."
 
 # ❌ 差：过于简单
 org.opencontainers.image.description="PHP image"
@@ -259,7 +259,7 @@ org.opencontainers.image.description="PHP image"
 
 ```dockerfile
 # ✅ 好：具体版本
-org.opencontainers.image.version="8.2.15"
+org.opencontainers.image.version="8.2.30"
 
 # ❌ 差：模糊版本
 org.opencontainers.image.version="latest"

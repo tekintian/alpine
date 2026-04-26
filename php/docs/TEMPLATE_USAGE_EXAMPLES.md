@@ -6,25 +6,25 @@
 
 ```bash
 # 使用默认配置运行
-docker run -d tekintian/alpine-php:8.2.15_3.18
+docker run -d tekintian/alpine-php:8.2.30_3.18
 
 # 自定义内存限制
 docker run -d \
     -e PHPINI_MEMORY_LIMIT=256M \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 
 # 启用 Opcache
 docker run -d \
     -e OPCACHE_ENABLE=1 \
     -e OPCACHE_MEMORY_CONSUMPTION=256 \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 
 # 启用 Xdebug（开发环境）
 docker run -d \
     -e XDEBUG_ENABLE=on \
     -e XDEBUG_MODE=debug \
     -e XDEBUG_CLIENT_HOST=host.docker.internal \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ### 2. 完整配置示例
@@ -35,7 +35,7 @@ version: '3.8'
 
 services:
   php:
-    image: tekintian/alpine-php:8.2.15_3.18
+    image: tekintian/alpine-php:8.2.30_3.18
     environment:
       # PHP 基础配置
       PHPINI_MEMORY_LIMIT: 256M
@@ -140,7 +140,7 @@ services:
 ```yaml
 services:
   php:
-    image: tekintian/alpine-php:8.2.15_3.18
+    image: tekintian/alpine-php:8.2.30_3.18
     environment:
       # Laravel 推荐配置
       PHPINI_MEMORY_LIMIT: 256M
@@ -165,7 +165,7 @@ services:
 ```yaml
 services:
   php:
-    image: tekintian/alpine-php:8.2.15_3.18
+    image: tekintian/alpine-php:8.2.30_3.18
     environment:
       # WordPress 推荐配置
       PHPINI_MEMORY_LIMIT: 512M
@@ -191,7 +191,7 @@ services:
 ```yaml
 services:
   php:
-    image: tekintian/alpine-php:8.2.15_3.18
+    image: tekintian/alpine-php:8.2.30_3.18
     environment:
       # API 优化配置
       PHPINI_MEMORY_LIMIT: 128M
@@ -219,7 +219,7 @@ services:
 ```yaml
 services:
   php:
-    image: tekintian/alpine-php:8.2.15_3.18
+    image: tekintian/alpine-php:8.2.30_3.18
     environment:
       # 开发配置
       PHPINI_MEMORY_LIMIT: 512M

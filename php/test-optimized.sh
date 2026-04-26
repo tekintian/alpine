@@ -4,7 +4,7 @@
 
 set -e
 
-PHP_VERSION=${1:-"8.2.15"}
+PHP_VERSION=${1:-"8.2.30"}
 ALPINE_VERSION=${2:-"3.18"}
 TAG="${PHP_VERSION}_${ALPINE_VERSION}"
 IMAGE="tekintian/alpine-php:${TAG}"

@@ -46,34 +46,34 @@ ghcr.io/tekintian/alpine:{VERSION}-tse
 # 赋予执行权限
 chmod +x build-optimized.sh
 
-# 构建默认配置（PHP 8.2.15 + Alpine 3.18）
-./build-optimized.sh -v 8.2.15 -a 3.18
+# 构建默认配置（PHP 8.2.30 + Alpine 3.18）
+./build-optimized.sh -v 8.2.30 -a 3.18
 ```
 
 ### 2. 自定义扩展
 
 ```bash
 # 仅安装需要的扩展（逗号分隔）
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,swoole"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 
 # 最小化安装
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,opcache"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
 
 # 全功能安装
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
 ```
 
 ### 3. 使用本地源码包
 
 ```bash
 # 如果下载速度慢，可以预先下载到本地服务器
-./build-optimized.sh -v 8.2.15 -a 3.18 -u "http://your-server/php-8.2.15.tar.xz"
+./build-optimized.sh -v 8.2.30 -a 3.18 -u "http://your-server/php-8.2.30.tar.xz"
 ```
 
 ### 4. 指定 SHA256 校验
 
 ```bash
-./build-optimized.sh -v 8.2.15 -a 3.18 -s "eca5deac02d77d806838275f8a3024b38b35ac0a5d9853dcc71c6cbe3f1f8765"
+./build-optimized.sh -v 8.2.30 -a 3.18 -s "eca5deac02d77d806838275f8a3024b38b35ac0a5d9853dcc71c6cbe3f1f8765"
 ```
 
 ---
@@ -82,7 +82,7 @@ chmod +x build-optimized.sh
 
 | 参数 | 说明 | 默认值 | 示例 |
 |------|------|--------|------|
-| `-v` | PHP 版本 | 8.2.15 | `-v 8.1.27` |
+| `-v` | PHP 版本 | 8.2.30 | `-v 8.1.27` |
 | `-a` | Alpine 版本 | 3.18 | `-a 3.17` |
 | `-e` | 扩展列表（逗号分隔） | 全部扩展 | `-e "redis,mongodb"` |
 | `-u` | PHP 源码 URL | 官方地址 | `-u "http://mirror/php.tar.xz"` |
@@ -147,7 +147,7 @@ chmod +x build-optimized.sh
 #!/bin/bash
 
 VERSIONS=(
-    "8.2.15:3.18"
+    "8.2.30:3.18"
     "8.1.27:3.18"
     "8.0.30:3.16"
     "7.4.33:3.15"
@@ -164,16 +164,16 @@ done
 
 ```bash
 # 最小化版本（仅核心扩展）
-./build-optimized.sh -v 8.2.15 -a 3.18 \
+./build-optimized.sh -v 8.2.30 -a 3.18 \
     -e "redis,opcache" \
     -w /app
 
 # 标准版本（常用扩展）
-./build-optimized.sh -v 8.2.15 -a 3.18 \
+./build-optimized.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,yaml,swoole,seaslog"
 
 # 开发版本（含调试工具）
-./build-optimized.sh -v 8.2.15 -a 3.18 \
+./build-optimized.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,xdebug,swoole"
 ```
 
@@ -187,7 +187,7 @@ docker run -d \
     -e FPMCONF_PM=static \
     -e FPMCONF_PM__MAX_CHILDREN=10 \
     -e PHP_MEMORY_LIMIT=512M \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ---
@@ -198,22 +198,22 @@ docker run -d \
 
 ```bash
 # 原方案
-docker images | grep "tekintian/alpine-php:8.2.15_3.16"
-# OUTPUT: tekintian/alpine-php:8.2.15_3.16   450MB
+docker images | grep "tekintian/alpine-php:8.2.30_3.16"
+# OUTPUT: tekintian/alpine-php:8.2.30_3.16   450MB
 
 # 优化方案
-docker images | grep "tekintian/alpine-php:8.2.15_3.18"
-# OUTPUT: tekintian/alpine-php:8.2.15_3.18   95MB
+docker images | grep "tekintian/alpine-php:8.2.30_3.18"
+# OUTPUT: tekintian/alpine-php:8.2.30_3.18   95MB
 ```
 
 ### 构建时间对比
 
 ```bash
 # 原方案：~20分钟
-time ./build.sh -v 8.2.15 -a 3.16
+time ./build.sh -v 8.2.30 -a 3.16
 
 # 优化方案：~8分钟
-time ./build-optimized.sh -v 8.2.15 -a 3.18
+time ./build-optimized.sh -v 8.2.30 -a 3.18
 ```
 
 ---
@@ -227,17 +227,17 @@ time ./build-optimized.sh -v 8.2.15 -a 3.18
 docker build -f Dockerfile.optimized -t test . 2>&1 | tee build.log
 
 # 进入构建中的容器调试
-docker run --rm -it tekintian/alpine-php:8.2.15_3.18 sh
+docker run --rm -it tekintian/alpine-php:8.2.30_3.18 sh
 ```
 
 ### 2. 扩展加载失败
 
 ```bash
 # 检查已安装的扩展
-docker run --rm tekintian/alpine-php:8.2.15_3.18 php -m
+docker run --rm tekintian/alpine-php:8.2.30_3.18 php -m
 
 # 检查扩展文件
-docker run --rm tekintian/alpine-php:8.2.15_3.18 ls -la /usr/local/lib/php/extensions/*/
+docker run --rm tekintian/alpine-php:8.2.30_3.18 ls -la /usr/local/lib/php/extensions/*/
 ```
 
 ### 3. 内存不足
@@ -268,14 +268,14 @@ docker run -d \
     --memory=512m \
     --cpus=2 \
     -v $(pwd)/app:/var/www/html:ro \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ### 2. 开发环境建议
 
 ```bash
 # 启用 Xdebug（需要单独构建）
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,xdebug"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,xdebug"
 
 # 运行容器
 docker run -d \
@@ -284,7 +284,7 @@ docker run -d \
     -v $(pwd):/var/www/html \
     -p 9000:9000 \
     -p 9003:9003 \
-    tekintian/alpine-php:8.2.15_3.18-xdebug
+    tekintian/alpine-php:8.2.30_3.18-xdebug
 ```
 
 ### 3. CI/CD 集成
@@ -313,16 +313,16 @@ build-php:
 
 2. **测试新方案**
    ```bash
-   ./build-optimized.sh -v 8.2.15 -a 3.18
+   ./build-optimized.sh -v 8.2.30 -a 3.18
    ```
 
 3. **验证功能**
    ```bash
    # 检查扩展
-   docker run --rm tekintian/alpine-php:8.2.15_3.18 php -m
+   docker run --rm tekintian/alpine-php:8.2.30_3.18 php -m
    
    # 检查 FPM
-   docker run --rm tekintian/alpine-php:8.2.15_3.18 php-fpm -t
+   docker run --rm tekintian/alpine-php:8.2.30_3.18 php-fpm -t
    ```
 
 4. **更新部署脚本**
@@ -359,7 +359,7 @@ fi;
 
 ```bash
 # 每月重新构建
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 ```
 
 ---

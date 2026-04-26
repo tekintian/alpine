@@ -8,7 +8,7 @@
 #   - Source: https://github.com/tekintian/alpine
 #
 # Usage:
-#   ./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,swoole"
+#   ./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 #
 
 ARG ALPINE_VERSION=3.18
@@ -74,7 +74,7 @@ RUN set -eux; \
 # ==================== 编译阶段 ====================
 FROM base AS builder
 
-ARG PHP_VERSION="8.2.15" \
+ARG PHP_VERSION="8.2.30" \
     RELEASE_URL \
     APK_MIRROR="dl-cdn.alpinelinux.org" \
     GITHUB_MIRROR \

@@ -161,7 +161,7 @@ FROM ghcr.io/tekintian/alpine:3.18-tse
 cd /Volumes/work/Github/docker_project/docker_alpine/alpine/php
 
 # 构建镜像
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 
 # 应该看到输出中包含：
 # Base Image:     ghcr.io/tekintian/alpine:3.18-tse
@@ -172,26 +172,26 @@ cd /Volumes/work/Github/docker_project/docker_alpine/alpine/php
 
 ```bash
 # 验证 tini
-docker run --rm tekintian/alpine-php:8.2.15_3.18 ps aux | head -1
+docker run --rm tekintian/alpine-php:8.2.30_3.18 ps aux | head -1
 # 应显示 tini 作为 PID 1
 
 # 验证时区
-docker run --rm tekintian/alpine-php:8.2.15_3.18 date
+docker run --rm tekintian/alpine-php:8.2.30_3.18 date
 # 应显示 CST 时区
 
 # 验证 envsubst
-docker run --rm tekintian/alpine-php:8.2.15_3.18 which envsubst
+docker run --rm tekintian/alpine-php:8.2.30_3.18 which envsubst
 # 应输出: /usr/local/bin/envsubst
 
 # 验证 su-exec
-docker run --rm tekintian/alpine-php:8.2.15_3.18 which su-exec
+docker run --rm tekintian/alpine-php:8.2.30_3.18 which su-exec
 # 应输出: /usr/sbin/su-exec
 ```
 
 ### 3. 完整测试
 
 ```bash
-./test-optimized.sh 8.2.15 3.18
+./test-optimized.sh 8.2.30 3.18
 
 # 检查所有测试项是否通过
 ```
@@ -203,7 +203,7 @@ docker run --rm tekintian/alpine-php:8.2.15_3.18 which su-exec
 ### 基本构建
 
 ```bash
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 ```
 
 ### 使用配置模板
@@ -233,7 +233,7 @@ exec tini -- php-fpm
 docker run -d \
     -e PHP_FPM_LISTEN=9000 \
     -e FPMCONF_PM__MAX_CHILDREN=20 \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ---

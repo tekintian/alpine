@@ -1,7 +1,8 @@
 #!/bin/bash
 # @Author: Tekin Tian
 # @Description: Optimized PHP build script with multi-stage Dockerfile
-# @Usage: ./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,swoole"
+# @Usage: ./build-optimized.sh -v 8.2.30 -a 3.20 -e "redis,mongodb,swoole"
+# @Usage: ./build-optimized.sh -v 8.2.30 -u http://192.168.2.8:8888/distributions/php-8.2.30.tar.xz
 
 set -e
 

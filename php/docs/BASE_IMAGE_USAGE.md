@@ -166,7 +166,7 @@ docker run -d \
     -e FPMCONF_PM=dynamic \
     -e FPMCONF_PM__MAX_CHILDREN=20 \
     -v $(pwd)/config:/usr/local/etc/php-fpm.d \
-    tekintian/alpine-php:8.2.15_3.18
+    tekintian/alpine-php:8.2.30_3.18
 ```
 
 ---
@@ -209,7 +209,7 @@ docker history ghcr.io/tekintian/alpine:3.18-tse
 ### PHP 镜像层分析
 
 ```bash
-docker history tekintian/alpine-php:8.2.15_3.18
+docker history tekintian/alpine-php:8.2.30_3.18
 
 # 输出示例：
 # IMAGE          CREATED       SIZE
@@ -236,13 +236,13 @@ docker pull ghcr.io/tekintian/alpine:3.18-tse
 # 2. 重新构建 PHP 镜像（无缓存）
 docker build --no-cache \
     -f Dockerfile.optimized \
-    -t tekintian/alpine-php:8.2.15_3.18 \
+    -t tekintian/alpine-php:8.2.30_3.18 \
     --build-arg ALPINE_VERSION=3.18 \
-    --build-arg PHP_VERSION=8.2.15 \
+    --build-arg PHP_VERSION=8.2.30 \
     .
 
 # 3. 测试新镜像
-./test-optimized.sh 8.2.15 3.18
+./test-optimized.sh 8.2.30 3.18
 ```
 
 ---

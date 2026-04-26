@@ -28,3 +28,8 @@ build.log
 /tmp/alpine-latest-version.cache
 php-master
 phpx
+PHP_84_85_ANALYSIS.md
+test-gd.sh
+OFFICIAL_BEST_PRACTICES_APPLIED.md
+OFFICIAL_ANALYSIS.md
+IMAGICK_EXTENSION_SUPPORT.md

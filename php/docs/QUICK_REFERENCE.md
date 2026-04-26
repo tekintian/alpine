@@ -25,20 +25,20 @@
 
 ```bash
 # 基本构建
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 
 # 自定义扩展
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,mongodb,swoole"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 
 # 最小化
-./build-optimized.sh -v 8.2.15 -a 3.18 -e "redis,opcache"
+./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
 ```
 
 ### 测试镜像
 
 ```bash
 # 自动测试
-./test-optimized.sh 8.2.15 3.18
+./test-optimized.sh 8.2.30 3.18
 
 # 手动测试
 docker run --rm image php -v
@@ -62,7 +62,7 @@ docker run -d \
 
 | 参数 | 说明 | 示例 |
 |------|------|------|
-| `-v` | PHP 版本 | `-v 8.2.15` |
+| `-v` | PHP 版本 | `-v 8.2.30` |
 | `-a` | Alpine 版本 | `-a 3.18` |
 | `-e` | 扩展列表 | `-e "redis,mongodb"` |
 | `-u` | 源码 URL | `-u "http://mirror/php.tar.xz"` |
@@ -121,7 +121,7 @@ docker build -f Dockerfile.optimized -t test . 2>&1 | tee build.log
 
 # 清理缓存重试
 docker system prune -a
-./build-optimized.sh -v 8.2.15 -a 3.18
+./build-optimized.sh -v 8.2.30 -a 3.18
 ```
 
 ### 扩展未加载
