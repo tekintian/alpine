@@ -1,8 +1,9 @@
 {
   "name": "alpine-dev",
   // ghcr.io/tekintian/alpine:3.20-php-dev
+  // registry.cn-hangzhou.aliyuncs.com/alpine-docker/alpine:3.20-php8.2.30-dev
   // ghcr.io/tekintian/alpine:3.20-cpp-dev
-  "image": "ghcr.io/tekintian/alpine:3.20-php-dev",
+  "image": "registry.cn-hangzhou.aliyuncs.com/alpine-docker/alpine:3.20-php8.2.30-dev",
   "containerEnv": {
     "APK_MIRROR": "mirrors.ustc.edu.cn"
   },
@@ -15,8 +16,8 @@
     "source=${localEnv:HOME}/.gitconfig,target=/root/.gitconfig,type=bind,consistency=cached"
   ],
   "overrideCommand": true,
-  "entrypoint": "/bin/sh",
-  "command": ["sleep", "infinity"],
+  // "entrypoint": "/bin/sh",
+  // "command": ["sleep", "infinity"],
   "remoteUser": "root",
   "customizations": {
     "vscode": {

@@ -1,0 +1,152 @@
+# syntax=docker/dockerfile:1
+#
+# Alpine PHP DevContainer - 专门用于 PHP 扩展开发 / 调试
+# 内置完整编译环境：phpize, php-config, gcc, g++, make, autoconf 等
+#
+
+ARG ALPINE_VERSION=3.20
+FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse
+
+# ==================== 构建参数 ====================
+ARG PHP_VERSION="8.2.30"
+ARG BUILD_DATE
+ARG LOCAL_MIRROR=""
+ARG APK_MIRROR=""
+
+# ==================== 元数据 ====================
+LABEL maintainer="TekinTian <tekintian@gmail.com>" \
+      name="alpine-php-devcontainer" \
+      version="${PHP_VERSION}" \
+      description="PHP 扩展开发调试专用 DevContainer 镜像（Alpine）"
+
+# ==================== 环境变量 ====================
+ENV PHP_INI_DIR=/usr/local/etc/php \
+    PHP_WORK_DIR=/var/www/html \
+    PHP_LOG_DIR=/var/log/php \
+    WORKSPACE_DIR=/workspace \
+    PATH="/usr/local/bin:$PATH"
+
+# ==================== 创建用户 & 目录 ====================
+RUN set -eux; \
+    if ! getent group www-data > /dev/null 2>&1; then \
+        addgroup -g 82 -S www-data; \
+    fi; \
+    if ! getent passwd www-data > /dev/null 2>&1; then \
+        adduser -u 82 -D -S -G www-data www-data; \
+    fi; \
+    mkdir -p ${PHP_INI_DIR}/conf.d ${PHP_WORK_DIR} ${PHP_LOG_DIR} ${WORKSPACE_DIR}; \
+    chown -R www-data:www-data ${PHP_WORK_DIR} ${PHP_LOG_DIR} ${WORKSPACE_DIR}; \
+    # 下载加速函数
+    cat > /usr/local/bin/download <<'EOF'
+#!/bin/sh
+url="$1"
+out="$2"
+if [ -n "$LOCAL_MIRROR" ]; then
+    mirror_url="${LOCAL_MIRROR}/${url#https://}"
+    curl -fSL --connect-timeout 5 -o "$out" "$mirror_url" || curl -fSL -o "$out" "$url"
+else
+    curl -fSL -o "$out" "$url"
+fi
+EOF
+
+# ==================== 编译环境依赖（DevContainer 必需）====================
+ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c"
+ENV PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -I/usr/include/freetype2"
+ENV PHP_CPPFLAGS="$PHP_CFLAGS"
+ENV PHP_LDFLAGS="-Wl,-O1 -pie"
+
+# ==================== 复制 PHP 工具脚本 ====================
+COPY php-fpm-bin/docker-php-source \
+     php-fpm-bin/docker-php-ext-enable \
+     php-fpm-bin/docker-php-ext-disable \
+     php-fpm-bin/docker-php-ext-install \
+     php-fpm-bin/docker-php-ext-configure \
+     php-configure-options.sh \
+     /usr/local/bin/
+
+# ==================== 配置 APK 源 & 安装系统依赖（开发编译全套）====================
+RUN set -eux; \
+     . /usr/local/bin/php-configure-options.sh; \
+     \
+    chmod +x /usr/local/bin/download; \
+    chmod +x /usr/local/bin/*; \
+    \
+    if [ -n "${APK_MIRROR}" ]; then \
+        sed -r -i "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories; \
+    fi; \
+    apk update; \
+    BUILD_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
+    apk add --no-cache --virtual .build-deps \
+        curl wget git tar xz bash \
+        $PHPIZE_DEPS \
+        $BUILD_DEPS
+
+# ==================== 下载 & 编译 PHP（带完整开发头文件）====================
+RUN set -eux; \
+    . /usr/local/bin/php-configure-options.sh; \
+    mkdir -p /usr/src/php; cd /usr/src; \
+    download "https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz"  "php.tar.xz"; \
+    tar -xf php.tar.xz --strip-components=1 -C /usr/src/php/; \
+    cd /usr/src/php; \
+    gnuArch="$(apk --print-arch)-alpine-linux-musl"; \
+    export CFLAGS="$PHP_CFLAGS" CPPFLAGS="$PHP_CPPFLAGS" LDFLAGS="$PHP_LDFLAGS"; \
+    CONFIGURE_OPTS=$(get_php_configure_options "$PHP_VERSION"); \
+    ./configure --build="$gnuArch" \
+        --sysconfdir="${PHP_INI_DIR%/php}" \
+        --with-config-file-path="$PHP_INI_DIR" \
+        --with-config-file-scan-dir="$PHP_INI_DIR/conf.d" \
+        $CONFIGURE_OPTS; \
+    make -j "$(nproc)"; \
+    make install; \
+    cp php.ini-* $PHP_INI_DIR/; \
+     # Enable opcache and sodium based on PHP version
+    # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
+    # PHP < 8.5: enable both opcache and sodium
+    if should_enable_opcache "$PHP_VERSION"; then \
+        # Opcache is a Zend Extension, must use zend_extension directive
+       docker-php-ext-enable opcache; \ 
+    fi; \
+    docker-php-ext-enable sodium; \
+    docker-php-ext-enable pgsql pdo_pgsql; \
+    \
+    pecl update-channels; \
+    php --version
+
+# ==================== 【内联生成入口脚本】直接写在 Dockerfile 中 ====================
+RUN cat > /usr/local/bin/entrypoint.sh <<'EOF'
+#!/bin/bash
+set -euo pipefail
+
+# ---- 动态处理 APK 镜像源 ----
+if [ -n "${APK_MIRROR:-}" ]; then
+    echo "🔧 检测到 APK_MIRROR，正在替换软件源域名为: ${APK_MIRROR}"
+    sed -i "s|\(https\?://\)[^/]*|\1${APK_MIRROR}|g" /etc/apk/repositories
+fi
+
+echo "========================================="
+echo "  Alpine PHP 扩展开发调试环境 🔥 已就绪"
+echo "========================================="
+echo "📁 扩展开发目录: /workspace"
+echo "🐘 PHP 版本: $(php -v | head -n1)"
+echo "🛠️  phpize: $(phpize -v | head -n1)"
+echo "⚙️  php-config: $(php-config --version)"
+
+echo "========================================="
+[ -x "$(command -v gcc)" ] && echo "⚙️  GCC:       $(gcc --version | head -n1)"
+[ -x "$(command -v make)" ] && echo "🧰 Make:      $(make -v | head -n1)"
+echo "========================================="
+echo "💡 使用方法：phpize && ./configure && make && make install"
+echo "========================================="
+
+exec "$@"
+EOF
+
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+# ==================== 工作目录 ====================
+WORKDIR /workspace
+
+# ==================== 端口 & 启动 ====================
+EXPOSE 9000
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/entrypoint.sh"]
+CMD ["tail", "-f", "/dev/null"]
