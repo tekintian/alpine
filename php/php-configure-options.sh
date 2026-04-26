@@ -31,53 +31,78 @@ is_php8() {
 
 # ==================== Configure Options ====================
 
-# Get common options (all versions)
+# Get common options for PHP core compilation
+# Based on official docker-library/php + project-specific extensions
 get_common_options() {
-    echo "--enable-bcmath --enable-calendar --enable-ctype --enable-dom --enable-exif \
---enable-fileinfo --enable-filter --enable-ftp --enable-intl --enable-mbstring \
---enable-mysqlnd --enable-opcache --enable-pcntl --enable-phar --enable-session \
---enable-simplexml --enable-soap --enable-sockets --enable-tokenizer --enable-xml \
---enable-xmlreader --enable-xmlwriter --with-mysqli=mysqlnd --with-pdo-mysql=mysqlnd \
---with-pdo-pgsql=shared --with-pdo-sqlite=/usr --with-pgsql=shared --with-sqlite3=/usr \
---with-mhash --with-openssl --with-password-argon2 --with-sodium=shared --enable-gd \
---with-freetype --with-jpeg --with-webp --with-xpm --with-bz2 --with-curl --with-gettext \
---with-iconv=/usr --with-libxml --with-readline --with-zip --with-zlib --enable-fpm \
---with-fpm-user=www-data --with-fpm-group=www-data --with-pic --with-pear \
---disable-cgi --disable-phpdbg --enable-option-checking=fatal"
+    # Official core parameters (from php-master)
+    echo "--enable-option-checking=fatal \
+--with-mhash \
+--with-pic \
+--enable-mbstring \
+--enable-mysqlnd \
+--with-password-argon2 \
+--with-sodium=shared \
+--with-pdo-sqlite=/usr \
+--with-sqlite3=/usr \
+--with-curl \
+--with-iconv=/usr \
+--with-openssl \
+--with-readline \
+--with-zlib \
+--disable-phpdbg \
+--with-pear \
+--disable-cgi \
+--enable-fpm \
+--with-fpm-user=www-data \
+--with-fpm-group=www-data \
+\
+--enable-bcmath --enable-calendar --enable-ctype --enable-dom --enable-exif \
+--enable-fileinfo --enable-filter --enable-intl --enable-pcntl --enable-phar \
+--enable-session --enable-simplexml --enable-soap --enable-sockets --enable-tokenizer \
+--enable-xml --enable-xmlreader --enable-xmlwriter \
+--with-mysqli=mysqlnd --with-pdo-mysql=mysqlnd \
+--with-pdo-pgsql=shared --with-pgsql=shared \
+--with-libxml --with-zip \
+--with-bz2"
 }
 
 # Get PHP 7.x specific options
 get_php7_options() {
-    echo "--enable-hash --enable-json --with-mcrypt --enable-ffi"
+    # PHP 7.x: hash/json built-in, old-style GD parameters
+    echo "--enable-hash --enable-json \
+--enable-gd --with-freetype-dir --with-png-dir --with-jpeg-dir"
 }
 
 # Get PHP 8.0-8.1 specific options
 get_php80_81_options() {
-    echo "--with-ffi"
+    # PHP 8.0-8.1: FFI support, new-style GD parameters
+    echo "--with-ffi \
+--enable-gd --with-freetype --with-jpeg --with-webp --with-xpm"
 }
 
-# Get PHP 8.2+ specific options (no extra options needed)
+# Get PHP 8.2+ specific options
 get_php82_options() {
-    # PHP 8.2+: hash, json are built-in; mcrypt removed; ffi uses --with-ffi
-    echo "--with-ffi"
+    # PHP 8.2+: FFI support, external GD library
+    echo "--with-ffi \
+--enable-gd --with-freetype --with-jpeg --with-webp --with-xpm --with-external-gd"
 }
 
 # Get PHP 8.3+ specific options
 get_php83_options() {
     # PHP 8.3+: same as 8.2
-    echo "--with-ffi"
+    get_php82_options
 }
 
 # Get PHP 8.4+ specific options
 get_php84_options() {
-    # PHP 8.4+: same as 8.3, but with fastcgi.logging support
-    echo "--with-ffi"
+    # PHP 8.4+: same as 8.3
+    get_php82_options
 }
 
 # Get PHP 8.5+ specific options
 get_php85_options() {
-    # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
-    echo "--with-ffi"
+    # PHP 8.5+: same as 8.4
+    get_php82_options
 }
 
 # ==================== Main Function ====================
@@ -143,15 +168,116 @@ icu-dev bzip2-dev imagemagick-dev zlib-dev"
     # PHP 8.x doesn't need libmcrypt-dev (installed via PECL if needed)
 }
 
-# Get required runtime dependencies for a PHP version
-get_php_runtime_deps() {
-    local php_version="$1"
+# Get runtime dependencies for a specific extension
+# Returns the minimal runtime packages needed for each extension
+get_extension_runtime_deps() {
+    local ext_name="$1"
     
-    # Common runtime dependencies
-    echo "ca-certificates curl tar xz openssl \
-gd freetype libpng libjpeg-turbo libwebp libxpm \
-libpq libzip yaml librdkafka gnu-libiconv libffi c-ares libstdc++ \
-icu-libs bzip2 imagemagick zlib"
+    case "$ext_name" in
+        # Core extensions (compiled into PHP)
+        gd)
+            echo "gd freetype libpng libjpeg-turbo libwebp libxpm"
+            ;;
+        bz2)
+            echo "bzip2"
+            ;;
+        zip)
+            echo "libzip"
+            ;;
+        pdo_pgsql|pgsql)
+            echo "libpq"
+            ;;
+        intl)
+            echo "icu-libs"
+            ;;
+        curl)
+            echo "libcurl"
+            ;;
+        openssl)
+            echo "openssl"
+            ;;
+        readline)
+            echo "readline"
+            ;;
+        iconv)
+            echo "gnu-libiconv"
+            ;;
+        sodium)
+            echo "libsodium"
+            ;;
+        ffi)
+            echo "libffi"
+            ;;
+        
+        # PECL extensions
+        redis|msgpack|igbinary|protobuf|seaslog|ds|yaconf|json_post)
+            # No extra runtime dependencies
+            echo ""
+            ;;
+        mongodb)
+            echo "libstdc++"
+            ;;
+        yaml)
+            echo "yaml"
+            ;;
+        amqp)
+            echo "rabbitmq-c"
+            ;;
+        rdkafka)
+            echo "librdkafka"
+            ;;
+        swoole)
+            echo "libstdc++ c-ares nghttp2"
+            ;;
+        yar)
+            echo "libcurl"
+            ;;
+        mcrypt)
+            echo "libmcrypt"
+            ;;
+        imagick)
+            echo "imagemagick-libs"
+            ;;
+        *)
+            # Unknown extension, no extra deps
+            echo ""
+            ;;
+    esac
+}
+
+# Get all runtime dependencies for installed extensions
+get_all_runtime_deps() {
+    local php_version="$1"
+    local php_exts="$2"
+    
+    # Start with core system libraries
+    local deps="ca-certificates curl tar xz zlib"
+    
+    # Add dependencies for each extension
+    # Core extensions (always installed via configure)
+    deps="$deps $(get_extension_runtime_deps gd)"
+    deps="$deps $(get_extension_runtime_deps bz2)"
+    deps="$deps $(get_extension_runtime_deps zip)"
+    deps="$deps $(get_extension_runtime_deps pdo_pgsql)"
+    deps="$deps $(get_extension_runtime_deps intl)"
+    deps="$deps $(get_extension_runtime_deps curl)"
+    deps="$deps $(get_extension_runtime_deps openssl)"
+    deps="$deps $(get_extension_runtime_deps iconv)"
+    deps="$deps $(get_extension_runtime_deps sodium)"
+    deps="$deps $(get_extension_runtime_deps ffi)"
+    
+    # PECL extensions (check which ones are installed)
+    if [ -n "$php_exts" ]; then
+        for ext in $php_exts; do
+            ext_deps=$(get_extension_runtime_deps "$ext")
+            if [ -n "$ext_deps" ]; then
+                deps="$deps $ext_deps"
+            fi
+        done
+    fi
+    
+    # Remove duplicates and empty strings
+    echo "$deps" | tr ' ' '\n' | sort -u | tr '\n' ' ' | sed 's/ *$//'
 }
 
 # ==================== Extension Management ====================
@@ -235,6 +361,32 @@ needs_fastcgi_logging_config() {
     fi
     
     return 1
+}
+
+# ==============================================
+# 通用下载函数：自动本地镜像 + 自动 fallback 官方
+# 说明：优先使用本地镜像，如果本地镜像不存在则自动 fallback 到官方源
+# 使用方法：download "official_url" "output_file"
+# ==============================================
+download() {
+    local official_url="$1"
+    local output="$2"
+    local local_url=""
+    echo "===== 准备下载: $official_url ====="
+    if [ -n "${LOCAL_MIRROR}" ]; then
+        # 自动把官方域名替换为本地镜像地址
+        local_url=$(echo "$official_url" | sed -E "s#^https?://[^/]+#${LOCAL_MIRROR}#g")
+        echo "尝试本地镜像: $local_url"
+        # 优先下载本地（超时快速失败）
+        if curl -f --connect-timeout 3 --max-time 120 -o "$output" "$local_url"; then
+            echo "✅ 本地镜像下载成功"
+            return 0
+        fi
+        echo "⚠️  本地镜像下载失败，回退官方源"
+    fi
+    #  fallback 官方下载
+    echo "⬇️  从官方下载: $official_url"
+    curl -fsSL -o "$output" "$official_url"
 }
 
 # ==================== Usage Example ====================

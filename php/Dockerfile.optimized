@@ -23,6 +23,7 @@ FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse AS base
 # ==================== OCI 元数据标签 ====================
 ARG PHP_VERSION 
 ARG BUILD_DATE
+ARG LOCAL_MIRROR=""
 
 LABEL maintainer="TekinTian <tekintian@gmail.com>" \
       name="alpine-php" \
@@ -75,10 +76,15 @@ RUN set -eux; \
 FROM base AS builder
 
 ARG PHP_VERSION="8.2.30" \
-    RELEASE_URL \
+    LOCAL_MIRROR \
     APK_MIRROR="dl-cdn.alpinelinux.org" \
     GITHUB_MIRROR \
     TAR_SHA256
+
+# Set PHP_CFLAGS for GD extension compilation (freetype2 header path)
+ENV PHP_CFLAGS="-fstack-protector-strong -fpic -fpie -O2 -D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -I/usr/include/freetype2"
+ENV PHP_CPPFLAGS="$PHP_CFLAGS"
+ENV PHP_LDFLAGS="-Wl,-O1 -pie"
 
 # 复制 PHP 管理脚本和配置管理器（builder 阶段需要这些脚本）
 COPY php-fpm-bin/docker-php-source \
@@ -97,16 +103,15 @@ ENV PHPIZE_DEPS="autoconf dpkg-dev dpkg file g++ gcc libc-dev make pkgconf re2c"
 # PHP_CPPFLAGS 需要引用 PHP_CFLAGS，必须单独定义
 ENV PHP_CPPFLAGS="$PHP_CFLAGS"
 
-# 配置镜像源并安装依赖（使用配置管理器自动获取）
+# 配置镜像源并安装编译时依赖（使用配置管理器自动获取）
 RUN set -eux; \
     . /usr/local/bin/php-configure-options.sh; \
     if [ -n "${APK_MIRROR}" ]; then \
         sed -r -i "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories; \
     fi; \
     apk update; \
-    # 安装运行时依赖（由配置管理器提供）
-    RUNTIME_DEPS=$(get_php_runtime_deps "$PHP_VERSION"); \
-    apk add --no-cache $RUNTIME_DEPS; \
+    # Install curl tool for downloading PHP source
+    apk add --no-cache curl; \
     # 安装编译时依赖（由配置管理器提供）
     BUILD_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
     apk add --no-cache --virtual .build-deps $PHPIZE_DEPS $BUILD_DEPS;
@@ -116,7 +121,8 @@ RUN set -eux; \
     . /usr/local/bin/php-configure-options.sh; \
     mkdir -p /usr/src; \
     cd /usr/src; \
-    curl -fsSL -o php.tar.xz "${RELEASE_URL:-https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz}"; \
+    # Use download function for local mirror support with fallback
+    download "https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz" php.tar.xz; \
     \
     if [ -n "$TAR_SHA256" ]; then \
         echo "$TAR_SHA256 *php.tar.xz" | sha256sum -c -; \
@@ -164,36 +170,17 @@ RUN set -eux; \
     php --version
 
 # Install additional extensions using docker-php-ext-install
-# This will automatically handle configure, compile, install, and enable
+# Note: Most extensions are already compiled into PHP via configure options
+# Only install extensions that were not included in the main build
 RUN set -eux; \
     . /usr/local/bin/php-configure-options.sh; \
     \
     # Install system dependencies for extensions
     EXT_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
-    apk add --no-cache --virtual .ext-deps $EXT_DEPS; \
+    apk add --no-cache --virtual .ext-deps $PHPIZE_DEPS $EXT_DEPS; \
     \
-    # Install GD extension (uses system gd library)
-    docker-php-ext-configure gd \
-    --with-freetype \
-    --with-jpeg \
-    --with-webp \
-    --with-xpm; \
-    docker-php-ext-install gd; \
-    \
-    # Install other core extensions
-    docker-php-ext-install  \
-        bcmath calendar exif ftp pcntl phar session simplexml soap sockets tokenizer \
-        xml xmlreader xmlwriter \
-    ; \
-    \
-    # Install PostgreSQL extensions
+    # Install PostgreSQL extensions (shared modules)
     docker-php-ext-install pdo_pgsql pgsql; \
-    \
-    # Install Bz2 extension
-    docker-php-ext-install bz2; \
-    \
-    # Install Zip extension
-    docker-php-ext-install zip; \
     \
     # Clean up extension build deps
     apk del --no-network .ext-deps; \
@@ -202,7 +189,9 @@ RUN set -eux; \
     # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
     # PHP < 8.5: enable both opcache and sodium
     if should_enable_opcache "$PHP_VERSION"; then \
-        docker-php-ext-enable opcache sodium; \
+        # Opcache is a Zend Extension, must use zend_extension directive
+        echo 'zend_extension=opcache.so' > ${PHP_INI_DIR}/conf.d/docker-php-ext-opcache.ini; \
+        docker-php-ext-enable sodium; \
     else \
         docker-php-ext-enable sodium; \
     fi
@@ -217,6 +206,10 @@ RUN set -eux; \
     if [ -z "${PHP_EXTS}" ]; then \
         PHP_EXTS=$(get_default_extensions "$PHP_VERSION"); \
     fi; \
+    \
+    # Collect all runtime dependencies for installed extensions
+    RUNTIME_DEPS=$(get_all_runtime_deps "$PHP_VERSION" "$PHP_EXTS"); \
+    apk add --no-cache $RUNTIME_DEPS; \
     \
     # Core PECL extensions (always install)
     pecl install redis && docker-php-ext-enable redis; \
@@ -291,14 +284,15 @@ COPY php-fpm-bin/docker-php-entrypoint /usr/local/bin/
 COPY php-fpm-bin/docker-php-ext-* /usr/local/bin/
 COPY php-fpm-bin/docker-php-source /usr/local/bin/
 
-# 确保执行权限（防止本地文件权限丢失）
-RUN chmod +x /usr/local/bin/docker-php-*
-
 # 复制配置模板（使用 envsubst v2.2.0 进行条件变量替换）
 COPY templates/*.template /usr/local/etc/templates/
 
 # 生成 PHP-FPM 配置
 RUN set -eux; \
+    # 确保执行权限（防止本地文件权限丢失）
+    chmod +x /usr/local/bin/docker-php-*; \
+    chmod +x /usr/local/bin/*.sh; \
+    \
     cd /usr/local/etc; \
     if [ -d php-fpm.d ]; then \
         sed 's!=NONE/!=!g' php-fpm.conf.default | tee php-fpm.conf > /dev/null; \
@@ -332,6 +326,8 @@ RUN set -eux; \
         echo '[www]'; \
         echo 'listen = 9000'; \
     } | tee php-fpm.d/zz-docker.conf; \
+    # Fix permissions for php-fpm.d directory
+    chmod -R 755 php-fpm.d; \
     # Add fastcgi.logging config for PHP 8.4+ (https://github.com/docker-library/php/issues/878)
     . /usr/local/bin/php-configure-options.sh; \
     if needs_fastcgi_logging_config "$PHP_VERSION"; then \
@@ -347,64 +343,69 @@ RUN set -eux; \
     sed -i \
         -e "s#upload_max_filesize = 2M#upload_max_filesize = 200M#g" \
         -e "s#error_reporting = E_ALL#error_reporting = E_ALL \& ~E_NOTICE#g" \
-        -e "s#;date.timezone =#date.timezone = PRC#g" \
+        -e "s#;date.timezone =#date.timezone = Asia/Shanghai#g" \
         -e "s#post_max_size = .*#post_max_size = 200M#g" \
         -e "s#max_execution_time = .*#max_execution_time = 1200#g" \
         -e "s#max_input_time = .*#max_input_time = 120#g" \
-        /usr/local/etc/php/php.ini
-
-# 生成 SeasLog 配置（如果已安装）
-RUN if [ -f /usr/local/lib/php/extensions/*/seaslog.so ]; then \
+        /usr/local/etc/php/php.ini; \
+    \
+    # 生成 SeasLog 配置（如果已安装）
+    if [ -f /usr/local/lib/php/extensions/*/seaslog.so ]; then \
         EXT_DIR=$(php -r 'echo ini_get("extension_dir");'); \
-        echo '[SeasLog]' > ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'extension = seaslog.so' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.default_basepath = "/var/log/php"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.default_logger = "default"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.default_datetime_format = "Y-m-d H:i:s"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.default_template = "%T | %L | %P | %Q | %t | %M"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.disting_folder = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.disting_type = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.disting_by_hour = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.use_buffer = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.buffer_size = 100' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.buffer_disabled_in_cli = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.level = 8' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.recall_depth = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_notice = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_warning = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_error = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_exception = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.appender = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.appender_retry = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.remote_host = "127.0.0.1"' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.remote_port = 514' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.remote_timeout = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trim_wrap = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.throw_exception = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.ignore_warning = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_performance = 0' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_performance_sample_rate = 10' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_performance_start_depth = 1' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_performance_max_depth = 5' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_performance_max_functions_per_depth = 5' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_performance_min_wall_time = 1000' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-        echo 'seaslog.trace_performance_min_function_wall_time = 10' >> ${PHP_INI_DIR}/conf.d/seaslog.ini; \
-    fi
-
-# 生成 Yaconf 配置（如果已安装）
-RUN if [ -f /usr/local/lib/php/extensions/*/yaconf.so ]; then \
+        { \
+            echo '[SeasLog]'; \
+            echo 'extension = seaslog.so'; \
+            echo 'seaslog.default_basepath = "/var/log/php"'; \
+            echo 'seaslog.default_logger = "default"'; \
+            echo 'seaslog.default_datetime_format = "Y-m-d H:i:s"'; \
+            echo 'seaslog.default_template = "%T | %L | %P | %Q | %t | %M"'; \
+            echo 'seaslog.disting_folder = 1'; \
+            echo 'seaslog.disting_type = 0'; \
+            echo 'seaslog.disting_by_hour = 0'; \
+            echo 'seaslog.use_buffer = 0'; \
+            echo 'seaslog.buffer_size = 100'; \
+            echo 'seaslog.buffer_disabled_in_cli = 0'; \
+            echo 'seaslog.level = 8'; \
+            echo 'seaslog.recall_depth = 0'; \
+            echo 'seaslog.trace_notice = 0'; \
+            echo 'seaslog.trace_warning = 0'; \
+            echo 'seaslog.trace_error = 1'; \
+            echo 'seaslog.trace_exception = 0'; \
+            echo 'seaslog.appender = 1'; \
+            echo 'seaslog.appender_retry = 0'; \
+            echo 'seaslog.remote_host = "127.0.0.1"'; \
+            echo 'seaslog.remote_port = 514'; \
+            echo 'seaslog.remote_timeout = 1'; \
+            echo 'seaslog.trim_wrap = 0'; \
+            echo 'seaslog.throw_exception = 1'; \
+            echo 'seaslog.ignore_warning = 1'; \
+            echo 'seaslog.trace_performance = 0'; \
+            echo 'seaslog.trace_performance_sample_rate = 10'; \
+            echo 'seaslog.trace_performance_start_depth = 1'; \
+            echo 'seaslog.trace_performance_max_depth = 5'; \
+            echo 'seaslog.trace_performance_max_functions_per_depth = 5'; \
+            echo 'seaslog.trace_performance_min_wall_time = 1000'; \
+            echo 'seaslog.trace_performance_min_function_wall_time = 10'; \
+        } | tee ${PHP_INI_DIR}/conf.d/seaslog.ini > /dev/null; \
+    fi; \
+    # 生成 Yaconf 配置（如果已安装）
+    if [ -f /usr/local/lib/php/extensions/*/yaconf.so ]; then \
         YACONF_DIR="/opt/yaconf"; \
         mkdir -p ${YACONF_DIR}; \
         chown -R www-data:www-data ${YACONF_DIR}; \
-        echo '[yaconf]' > ${PHP_INI_DIR}/conf.d/yaconf.ini; \
-        echo 'extension=yaconf.so' >> ${PHP_INI_DIR}/conf.d/yaconf.ini; \
-        echo "yaconf.directory=${YACONF_DIR}" >> ${PHP_INI_DIR}/conf.d/yaconf.ini; \
-    fi
+        { \
+            echo '[yaconf]'; \
+            echo 'extension=yaconf.so'; \
+            echo "yaconf.directory=${YACONF_DIR}"; \
+        } | tee ${PHP_INI_DIR}/conf.d/yaconf.ini > /dev/null; \
+    fi; \
+    # 设置权限和健康检查
+    chown -R www-data:www-data ${PHP_WORK_DIR} ${PHP_LOG_DIR} /opt; \
+    # Allow www-data to modify php-fpm config at runtime
+    chown -R www-data:www-data /usr/local/etc/; \
+    chmod -R 777 /usr/local/etc/
 
-# 设置权限和健康检查
-RUN chown -R www-data:www-data ${PHP_WORK_DIR} ${PHP_LOG_DIR} /opt
-
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=60s --timeout=3s --start-period=5s --retries=3 \
     CMD php-fpm -t || exit 1
 
 STOPSIGNAL SIGQUIT

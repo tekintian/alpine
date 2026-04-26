@@ -6,7 +6,7 @@
 # docker build --no-cache -f Dockerfile.test -t tekintian/alpine-php:test-8.2.30 \
 #     --build-arg PHP_VERSION=8.2.30 --build-arg ALPINE_VERSION=3.18 \
 #     --build-arg APK_MIRROR=mirrors.ustc.edu.cn \
-#     --build-arg RELEASE_URL=http://192.168.2.8:8888/php/php-8.2.30.tar.xz .
+#     --build-arg RELEASE_URL=http://192.168.2.8:8888/distributions/php-8.2.30.tar.xz .
 
 # for github testing
 docker build --no-cache -f Dockerfile.test -t tekintian/alpine-php:test-8.2.30 \

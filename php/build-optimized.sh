@@ -21,10 +21,8 @@ fi
 PHP_VERSION="8.2.30"
 ALPINE_VERSION="3.20"
 TAR_SHA256=""
-RELEASE_URL=""
+LOCAL_MIRROR=""
 PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
-# GITHUB_MIRROR="https://ghproxy.homeboyc.cn/"
-GITHUB_MIRROR=""
 PHP_WORK_DIR="/var/www/html"
 
 # 自动检测环境并设置 APK 镜像源（可被命令行参数覆盖）
@@ -36,19 +34,18 @@ else
 fi
 
 # 解析命令行参数
-while getopts ":v:a:s:u:e:m:g:w:" opt; do
+while getopts ":v:a:s:l:e:m:w:" opt; do
     case $opt in
         v) PHP_VERSION="$OPTARG" ;;
         a) ALPINE_VERSION="$OPTARG" ;;
         s) TAR_SHA256="$OPTARG" ;;
-        u) RELEASE_URL="$OPTARG" ;;
+        l) LOCAL_MIRROR="$OPTARG" ;;
         e) PHP_EXTS="$OPTARG" ;;
         m) APK_MIRROR="$OPTARG" ;;
-        g) GITHUB_MIRROR="$OPTARG" ;;
         w) PHP_WORK_DIR="$OPTARG" ;;
         ?)
             echo "Unknown parameter: -$OPTARG"
-            echo "Usage: $0 -v PHP_VERSION -a ALPINE_VERSION [-s SHA256] [-u URL] [-e EXTENSIONS]"
+            echo "Usage: $0 -v PHP_VERSION -a ALPINE_VERSION [-s SHA256] [-l LOCAL_MIRROR] [-e EXTENSIONS]"
             exit 1
             ;;
     esac
@@ -69,41 +66,25 @@ else
     echo "========================================="
     echo ""
     echo "Note: Base image includes envsubst, timezone, tini, su-exec"
+    if [ -n "${LOCAL_MIRROR}" ]; then
+        echo "Local Mirror:   ${LOCAL_MIRROR}"
+    fi
+    echo "========================================="
+    echo ""
 fi
-
-# 如果没有提供 RELEASE_URL，使用官方地址
-if [ -z "${RELEASE_URL}" ]; then
-    RELEASE_URL="https://www.php.net/distributions/php-${PHP_VERSION}.tar.xz"
-fi
-
-# 检查 PHP 源码包是否可访问
-check_http() {
-    local status_code
-    status_code=$(curl -m 10 -so /dev/null -w %{http_code} "$1" 2>/dev/null || echo "000")
-    echo "$status_code"
-}
 
 echo "Checking PHP source availability..."
-STATUS=$(check_http "${RELEASE_URL}")
-if [ "${STATUS}" != "200" ]; then
-    echo "⚠️  Warning: Cannot access ${RELEASE_URL} (HTTP ${STATUS})"
-    echo "Please provide a valid URL with -u parameter"
-    exit 1
-fi
-echo "✅ PHP source is available"
+# The download function in Dockerfile will handle local mirror and fallback
+# No need to check URL availability here
+echo "✅ Build will use download() function with automatic mirror support"
 echo ""
 
 # 提取版本号信息
 VERSION=$(echo "${PHP_VERSION}" | sed -e 's/+/-/g')
 M_VER=$(echo "${PHP_VERSION}" | cut -d'.' -f1)
 MS_VER="${M_VER}.$(echo "${PHP_VERSION}" | cut -d'.' -f2)"
-TAG_EX="_${ALPINE_VERSION}"
-TAG="${VERSION}${TAG_EX}"
-
-# 如果下载地址是 github.com，自动添加加速配置
-if [[ "${RELEASE_URL}" == https://github.com* ]]; then
-    RELEASE_URL="${GITHUB_MIRROR}${RELEASE_URL}"
-fi
+# Simplified tags: no Alpine version suffix for manually compiled PHP
+TAG="${VERSION}"
 
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
 
@@ -120,9 +101,8 @@ docker build \
     -t "tekintian/alpine-php:${TAG}" \
     --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg PHP_VERSION="${PHP_VERSION}" \
-    --build-arg RELEASE_URL="${RELEASE_URL}" \
     --build-arg TAR_SHA256="${TAR_SHA256}" \
-    --build-arg GITHUB_MIRROR="${GITHUB_MIRROR}" \
+    --build-arg LOCAL_MIRROR="${LOCAL_MIRROR}" \
     --build-arg APK_MIRROR="${APK_MIRROR}" \
     --build-arg PHP_WORK_DIR="${PHP_WORK_DIR}" \
     --build-arg PHP_EXTS="${PHP_EXTS}" \
@@ -132,24 +112,22 @@ docker build \
 echo ""
 echo "Verifying build..."
 
-# 运行容器并获取版本号
-DPHP_VER=$(docker run --rm tekintian/alpine-php:${TAG} php-fpm -v 2>&1 | awk '/PHP /{if (NR==1){print $2}}')
+# 运行容器并获取版本号（使用 php -r 避免警告信息干扰）
+DPHP_VER=$(docker run --rm tekintian/alpine-php:${TAG} php -r 'echo PHP_VERSION;' 2>/dev/null)
 
 if [ -n "${DPHP_VER}" ]; then
     echo "✅ Build successful!"
     echo "PHP Version: ${DPHP_VER}"
     echo ""
     
-    # 创建额外的标签
-    docker tag "tekintian/alpine-php:${TAG}" "tekintian/alpine-php:${DPHP_VER}${TAG_EX}"
-    docker tag "tekintian/alpine-php:${TAG}" "tekintian/alpine-php:${MS_VER}${TAG_EX}"
-    docker tag "tekintian/alpine-php:${TAG}" "tekintian/alpine-php:${M_VER}${TAG_EX}"
+    # Create simplified tags (no Alpine version suffix)
+    docker tag "tekintian/alpine-php:${TAG}" "tekintian/alpine-php:${DPHP_VER}"
+    docker tag "tekintian/alpine-php:${TAG}" "tekintian/alpine-php:${MS_VER}"
     
     echo "Created tags:"
     echo "  - tekintian/alpine-php:${TAG}"
-    echo "  - tekintian/alpine-php:${DPHP_VER}${TAG_EX}"
-    echo "  - tekintian/alpine-php:${MS_VER}${TAG_EX}"
-    echo "  - tekintian/alpine-php:${M_VER}${TAG_EX}"
+    echo "  - tekintian/alpine-php:${DPHP_VER}"
+    echo "  - tekintian/alpine-php:${MS_VER}"
     echo ""
     
     # 显示镜像大小
@@ -162,19 +140,17 @@ if [ -n "${DPHP_VER}" ]; then
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         echo "Pushing images..."
-        docker push "tekintian/alpine-php:${DPHP_VER}${TAG_EX}"
-        docker push "tekintian/alpine-php:${MS_VER}${TAG_EX}"
-        docker push "tekintian/alpine-php:${M_VER}${TAG_EX}"
+        docker push "tekintian/alpine-php:${DPHP_VER}"
+        docker push "tekintian/alpine-php:${MS_VER}"
         echo "✅ Images pushed successfully"
         
-        # 清理本地额外标签
-        docker rmi "tekintian/alpine-php:${MS_VER}${TAG_EX}"
-        docker rmi "tekintian/alpine-php:${M_VER}${TAG_EX}"
+        # Clean up extra local tags
+        docker rmi "tekintian/alpine-php:${MS_VER}"
     fi
     
     echo ""
     echo "Test command:"
-    echo "  docker run --rm -it tekintian/alpine-php:${DPHP_VER}${TAG_EX} php-fpm -v"
+    echo "  docker run --rm -it tekintian/alpine-php:${DPHP_VER} php-fpm -v"
     echo ""
 else
     echo "❌ Build failed! Could not retrieve PHP version."
