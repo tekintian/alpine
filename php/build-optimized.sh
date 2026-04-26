@@ -24,6 +24,10 @@ SCRIPTS_DIR="$(cd "$(dirname "$0")/../scripts" >/dev/null 2>&1 && pwd)"
 if [ -f "${SCRIPTS_DIR}/build-utils.sh" ]; then
     . "${SCRIPTS_DIR}/build-utils.sh"
 fi
+# ========================= 引入通用推送库 =========================
+if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
+    . "${SCRIPTS_DIR}/push-lib.sh"
+fi
 
 # 自动检测环境并设置 APK 镜像源（可被命令行参数覆盖）
 if command -v get_apk_mirror > /dev/null 2>&1; then
@@ -140,8 +144,9 @@ if [ -n "${DPHP_VER}" ]; then
     echo
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         echo "Pushing images..."
-        docker push "tekintian/alpine-php:${DPHP_VER}"
-        docker push "tekintian/alpine-php:${MS_VER}"
+        # 推送镜像 (smart_push will add user prefix)
+        smart_push "alpine-php" "${DPHP_VER}" "false"
+        smart_push "alpine-php" "${MS_VER}" "false"
         echo "✅ Images pushed successfully"
         
         # Clean up extra local tags

@@ -1,68 +1,97 @@
 #!/bin/sh
 set -e
 
-# Usage: docker-php-ext-enable [options] module-name [module-name ...]
-#   ie. docker-php-ext-enable gd mysqli
-#       docker-php-ext-enable pdo pdo_mysql
-#       docker-php-ext-enable --ini-name 0-apc.ini apcu apc
-
 if [ $# -eq 0 ]; then
-	echo "Usage: $0 [options] module-name [module-name ...]"
-	echo "   ie. $0 gd mysqli"
-	echo "       $0 pdo pdo_mysql"
-	echo "       $0 --ini-name 0-apc.ini apcu apc"
+	echo "Usage: $0 [options] module-name [module-name ...]
+  ie: $0 gd mysqli redis
+      $0 opcache
+      $0 xdebug (生成运行时动态读取环境变量的配置)" >&2
 	exit 1
 fi
 
 extDir="$(php -r 'echo ini_get("extension_dir");')"
-iniDir='/usr/local/etc/php/conf.d'
-
+iniDir="/usr/local/etc/php/conf.d"
 force=
 iniName=
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-		--ini-name)
-			if [ -z "$2" ]; then
-				echo "Error: --ini-name requires an argument" >&2
-				exit 1
-			fi
-			iniName="$2"
-			shift 2
-			;;
-		-f|--force)
-			force=1
-			shift
-			;;
-		-*)
-			echo "Unknown option: $1" >&2
-			exit 1
-			;;
-		*)
-			break
-			;;
+		--ini-name) iniName="$2"; shift 2 ;;
+		-f|--force) force=1; shift ;;
+		-*) echo "Error: unknown option $1" >&2; exit 1 ;;
+		*) break ;;
 	esac
 done
 
 for ext in "$@"; do
 	extFile="$extDir/$ext.so"
-	
 	if [ ! -f "$extFile" ]; then
-		echo "Warning: $extFile not found, skipping" >&2
+		echo "⚠️  Skipping: $ext.so not found" >&2
 		continue
 	fi
-	
-	if [ -n "$iniName" ]; then
-		iniFile="$iniDir/$iniName"
-	else
-		iniFile="$iniDir/docker-php-ext-$ext.ini"
-	fi
-	
+
+	type="extension"
+	# Mainstream Zend extensions that require zend_extension directive
+	# Format: extension_name (description)
+	# - opcache: PHP built-in opcode cache
+	# - xdebug: Debugging and profiling
+	# - ioncube: IonCube Loader for encoded files
+	# - sourceguardian: SourceGuardian Loader
+	# - zend_loader: Zend Guard Loader
+	# - blackfire: Blackfire profiler
+	# - newrelic: New Relic APM
+	# - datadog: Datadog APM
+	# - dynatrace: Dynatrace APM
+	# - appdynamics: AppDynamics APM
+	# - tideways: Tideways profiling
+	# - pcov: Code coverage driver
+	# - uopz: User Operations for Zend
+	# -Zend OPcache variants
+	zend_exts="opcache xdebug ioncube sourceguardian zend_loader blackfire newrelic datadog dynatrace appdynamics tideways pcov uopz"
+	for ze in $zend_exts; do
+		if [ "$ext" = "$ze" ]; then
+			type="zend_extension"
+			break
+		fi
+	done
+
+	iniFile="${iniDir}/${iniName:-${ext}.ini}"
 	if [ -f "$iniFile" ] && [ -z "$force" ]; then
-		echo "Warning: $iniFile already exists, skipping" >&2
+		echo "⚠️  Skipping: $iniFile exists" >&2
 		continue
 	fi
-	
-	echo "extension=$ext.so" > "$iniFile"
-	echo "Enabled extension: $ext"
+
+	# ==========================================
+	# 🔥 关键：生成运行时动态读取环境变量的配置
+	# ==========================================
+	if [ "$ext" = "xdebug" ]; then
+		cat > "$iniFile" <<'EOF'
+[xdebug]
+zend_extension=xdebug.so
+
+# 运行时从环境变量读取（无则使用默认值）
+xdebug.client_host = ${XDEBUG_CLIENT_HOST:-127.0.0.1}
+xdebug.client_port = ${XDEBUG_CLIENT_PORT:-9003}
+xdebug.idekey = ${XDEBUG_IDEKEY:-vsc}
+xdebug.discover_client_host = ${XDEBUG_DISCOVER_CLIENT_HOST:-Off}
+xdebug.connect_timeout_ms = ${XDEBUG_CONNECT_TIMEOUT:-500}
+
+xdebug.mode = ${XDEBUG_MODE:-develop,debug,trace}
+xdebug.start_with_request = ${XDEBUG_START_WITH_REQUEST:-yes}
+xdebug.start_upon_error = ${XDEBUG_START_UPON_ERROR:-default}
+
+xdebug.log = ${XDEBUG_LOG:-/var/log/xdebug.log}
+xdebug.log_level = ${XDEBUG_LOG_LEVEL:-3}
+
+xdebug.var_display_max_children = 512
+xdebug.var_display_max_data = 2048
+xdebug.var_display_max_depth = 5
+xdebug.dump.POST = *
+xdebug.show_error_trace = On
+EOF
+		echo "✅ Xdebug enabled (runtime env supported)"
+	else
+		echo "$type=$ext.so" > "$iniFile"
+		echo "✅ Enabled $type: $ext"
+	fi
 done

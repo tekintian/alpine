@@ -66,8 +66,8 @@ for ext in $exts; do
 	make -j "$jobs"
 	make install
 	
-	# Enable the extension
-	echo "extension=$ext.so" > "$iniDir/docker-php-ext-$ext.ini"
+	# Enable the extension using docker-php-ext-enable (auto-detects Zend extensions)
+	docker-php-ext-enable "$ext"
 	
 	echo "Installed and enabled extension: $ext"
 done

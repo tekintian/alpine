@@ -155,7 +155,7 @@ docker-php-ext-disable redis mongodb
 ```
 
 **工作原理**:
-删除 `/usr/local/etc/php/conf.d/docker-php-ext-{ext}.ini` 文件
+删除 `/usr/local/etc/php/conf.d/{ext}.ini` 文件
 
 **使用场景**:
 - 临时禁用扩展进行调试

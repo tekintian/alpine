@@ -215,7 +215,7 @@ get_extension_runtime_deps() {
             echo ""
             ;;
         mongodb)
-            echo "libstdc++"
+            echo "libstdc++ libsasl"
             ;;
         yaml)
             echo "yaml"

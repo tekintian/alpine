@@ -13,7 +13,7 @@ fi
 iniDir='/usr/local/etc/php/conf.d'
 
 for ext in "$@"; do
-	iniFile="$iniDir/docker-php-ext-$ext.ini"
+	iniFile="$iniDir/$ext.ini"
 	
 	if [ ! -f "$iniFile" ]; then
 		echo "Warning: $iniFile not found, skipping" >&2

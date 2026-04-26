@@ -148,6 +148,16 @@ if [ "${YACONF_DIRECTORY}" != "" ]; then
     sed -i 's#^yaconf.directory=.*#yaconf.directory='${YACONF_DIRECTORY}'#g' ${PHP_INI_DIR}/conf.d/yaconf.ini
 fi
 
+# for xdebug - replace environment variable placeholders
+if [ -f "${PHP_INI_DIR}/conf.d/xdebug.ini" ]; then
+    # Use envsubst v2.2.0 to replace ${VAR} placeholders with actual environment variables
+    # envsubst v2 supports in-place editing with -i flag
+    if command -v envsubst >/dev/null 2>&1; then
+        envsubst -i "${PHP_INI_DIR}/conf.d/xdebug.ini"
+        echo "✅ Xdebug config processed with envsubst (in-place)"
+    fi
+fi
+
 
 # General config 
 # 使用 envsubst 优化配置生成

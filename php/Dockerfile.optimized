@@ -180,6 +180,9 @@ RUN set -eux; \
     # If no extensions specified, use default list from config manager
     if [ -z "${PHP_EXTS}" ]; then \
         PHP_EXTS=$(get_default_extensions "$PHP_VERSION"); \
+        echo "PHP_EXTS was empty, using defaults: $PHP_EXTS"; \
+    else \
+        echo "PHP_EXTS from build arg: $PHP_EXTS"; \
     fi; \
     echo "Installing extensions: $PHP_EXTS"; \
     \
@@ -187,24 +190,19 @@ RUN set -eux; \
     EXT_DEPS=$(get_php_build_deps "$PHP_VERSION"); \
     apk add --no-cache --virtual .build-deps $PHPIZE_DEPS $EXT_DEPS; \
     \
-    # === Step 1: Install non-PECL extensions (via docker-php-ext-install) ===
-    # PostgreSQL extensions (shared modules)
-    docker-php-ext-install pdo_pgsql pgsql; \
-    \
-    # Add more docker-php-ext-install extensions here if needed
-    # docker-php-ext-install extension_name; \
+    # === Step 1: Enable shared extensions (already compiled in main build) ===
+    # These extensions were compiled with --with-xxx=shared in configure
+    # No need to recompile, just enable them
+    docker-php-ext-enable pgsql pdo_pgsql; \
     \
     # === Step 2: Enable Zend extensions ===
     # Enable opcache and sodium based on PHP version
     # PHP 8.5+: opcache not enabled by default (RFC withdrawn)
     # PHP < 8.5: enable both opcache and sodium
     if should_enable_opcache "$PHP_VERSION"; then \
-        # Opcache is a Zend Extension, must use zend_extension directive
-        echo 'zend_extension=opcache.so' > ${PHP_INI_DIR}/conf.d/docker-php-ext-opcache.ini; \
-        docker-php-ext-enable sodium; \
-    else \
-        docker-php-ext-enable sodium; \
+       docker-php-ext-enable opcache; \
     fi; \
+    docker-php-ext-enable sodium; \
     \
     # === Step 3: Collect runtime dependencies ===
     RUNTIME_DEPS=$(get_all_runtime_deps "$PHP_VERSION" "$PHP_EXTS"); \
@@ -367,55 +365,13 @@ RUN set -eux; \
         -e "s#max_input_time = .*#max_input_time = 120#g" \
         /usr/local/etc/php/php.ini; \
     \
-    # 生成 SeasLog 配置（如果已安装）
-    if [ -f /usr/local/lib/php/extensions/*/seaslog.so ]; then \
-        EXT_DIR=$(php -r 'echo ini_get("extension_dir");'); \
-        { \
-            echo '[SeasLog]'; \
-            echo 'extension = seaslog.so'; \
-            echo 'seaslog.default_basepath = "/var/log/php"'; \
-            echo 'seaslog.default_logger = "default"'; \
-            echo 'seaslog.default_datetime_format = "Y-m-d H:i:s"'; \
-            echo 'seaslog.default_template = "%T | %L | %P | %Q | %t | %M"'; \
-            echo 'seaslog.disting_folder = 1'; \
-            echo 'seaslog.disting_type = 0'; \
-            echo 'seaslog.disting_by_hour = 0'; \
-            echo 'seaslog.use_buffer = 0'; \
-            echo 'seaslog.buffer_size = 100'; \
-            echo 'seaslog.buffer_disabled_in_cli = 0'; \
-            echo 'seaslog.level = 8'; \
-            echo 'seaslog.recall_depth = 0'; \
-            echo 'seaslog.trace_notice = 0'; \
-            echo 'seaslog.trace_warning = 0'; \
-            echo 'seaslog.trace_error = 1'; \
-            echo 'seaslog.trace_exception = 0'; \
-            echo 'seaslog.appender = 1'; \
-            echo 'seaslog.appender_retry = 0'; \
-            echo 'seaslog.remote_host = "127.0.0.1"'; \
-            echo 'seaslog.remote_port = 514'; \
-            echo 'seaslog.remote_timeout = 1'; \
-            echo 'seaslog.trim_wrap = 0'; \
-            echo 'seaslog.throw_exception = 1'; \
-            echo 'seaslog.ignore_warning = 1'; \
-            echo 'seaslog.trace_performance = 0'; \
-            echo 'seaslog.trace_performance_sample_rate = 10'; \
-            echo 'seaslog.trace_performance_start_depth = 1'; \
-            echo 'seaslog.trace_performance_max_depth = 5'; \
-            echo 'seaslog.trace_performance_max_functions_per_depth = 5'; \
-            echo 'seaslog.trace_performance_min_wall_time = 1000'; \
-            echo 'seaslog.trace_performance_min_function_wall_time = 10'; \
-        } | tee ${PHP_INI_DIR}/conf.d/seaslog.ini > /dev/null; \
-    fi; \
-    # 生成 Yaconf 配置（如果已安装）
+    # Setup Yaconf directory (PECL already creates the ini file)
     if [ -f /usr/local/lib/php/extensions/*/yaconf.so ]; then \
         YACONF_DIR="/opt/yaconf"; \
         mkdir -p ${YACONF_DIR}; \
         chown -R www-data:www-data ${YACONF_DIR}; \
-        { \
-            echo '[yaconf]'; \
-            echo 'extension=yaconf.so'; \
-            echo "yaconf.directory=${YACONF_DIR}"; \
-        } | tee ${PHP_INI_DIR}/conf.d/yaconf.ini > /dev/null; \
+        # Update yaconf.directory in the PECL-generated config
+        sed -i "s#yaconf.directory=.*#yaconf.directory=${YACONF_DIR}#" ${PHP_INI_DIR}/conf.d/yaconf.ini; \
     fi; \
     # 设置权限和健康检查
     chown -R www-data:www-data ${PHP_WORK_DIR} ${PHP_LOG_DIR} /opt; \
