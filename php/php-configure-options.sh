@@ -250,6 +250,9 @@ get_all_runtime_deps() {
     local php_version="$1"
     local php_exts="$2"
     
+    # Convert comma-separated to space-separated if needed
+    php_exts=$(echo "$php_exts" | tr ',' ' ')
+    
     # Start with core system libraries
     local deps="ca-certificates curl tar xz zlib"
     

@@ -17,6 +17,10 @@ TAR_SHA256=""
 LOCAL_MIRROR="http://192.168.2.8:8888"
 # 默认扩展
 PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
+# 构建版本扩展； 最终的tag为 ${PHP_VERSION}-${VER_EXT}
+# 例如：8.2.30-rks_alpine-3.20 这里的 rks代表的主要扩展 rabbitmq, rdkafka, swoole
+VER_EXT="ksi_alpine-${ALPINE_VERSION}"
+
 PHP_WORK_DIR="/var/www/html"
 
 # 导入公共构建工具库
@@ -88,21 +92,21 @@ VERSION=$(echo "${PHP_VERSION}" | sed -e 's/+/-/g')
 M_VER=$(echo "${PHP_VERSION}" | cut -d'.' -f1)
 MS_VER="${M_VER}.$(echo "${PHP_VERSION}" | cut -d'.' -f2)"
 # Simplified tags: no Alpine version suffix for manually compiled PHP
-TAG="${VERSION}"
+TAG="${VERSION}-${VER_EXT}"
 
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
 
 echo "Building Docker image..."
-echo "Tag: tekintian/alpine-php:${TAG}"
+echo "Tag: tekintian/php:${TAG}"
 echo ""
 
 # 删除旧镜像
-docker rmi -f "tekintian/alpine-php:${TAG}" 2>/dev/null || true
+docker rmi -f "tekintian/php:${TAG}" 2>/dev/null || true
 
 # 构建镜像（不使用 BuildKit）
 docker build \
     -f "${WORK_DIR}/Dockerfile.optimized" \
-    -t "tekintian/alpine-php:${TAG}" \
+    -t "tekintian/php:${TAG}" \
     --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg PHP_VERSION="${PHP_VERSION}" \
     --build-arg TAR_SHA256="${TAR_SHA256}" \
@@ -117,7 +121,7 @@ echo ""
 echo "Verifying build..."
 
 # 运行容器并获取版本号（使用 php -r 避免警告信息干扰）
-DPHP_VER=$(docker run --rm tekintian/alpine-php:${TAG} php -r 'echo PHP_VERSION;' 2>/dev/null)
+DPHP_VER=$(docker run --rm tekintian/php:${TAG} php -r 'echo PHP_VERSION;' 2>/dev/null)
 
 if [ -n "${DPHP_VER}" ]; then
     echo "✅ Build successful!"
@@ -125,41 +129,41 @@ if [ -n "${DPHP_VER}" ]; then
     echo ""
     
     # Create simplified tags (no Alpine version suffix)
-    docker tag "tekintian/alpine-php:${TAG}" "tekintian/alpine-php:${DPHP_VER}"
-    docker tag "tekintian/alpine-php:${TAG}" "tekintian/alpine-php:${MS_VER}"
+    docker tag "tekintian/php:${TAG}" "tekintian/php:${DPHP_VER}"
+    docker tag "tekintian/php:${TAG}" "tekintian/php:${MS_VER}"
     
     echo "Created tags:"
-    echo "  - tekintian/alpine-php:${TAG}"
-    echo "  - tekintian/alpine-php:${DPHP_VER}"
-    echo "  - tekintian/alpine-php:${MS_VER}"
+    echo "  - tekintian/php:${TAG}"
+    echo "  - tekintian/php:${DPHP_VER}"
+    echo "  - tekintian/php:${MS_VER}"
     echo ""
     
     # 显示镜像大小
-    IMAGE_SIZE=$(docker images "tekintian/alpine-php:${TAG}" --format "{{.Size}}")
+    IMAGE_SIZE=$(docker images "tekintian/php:${TAG}" --format "{{.Size}}")
     echo "Image size: ${IMAGE_SIZE}"
     echo ""
     
     # 询问是否推送
-    read -p "Push to registry? (y/N): " -n 1 -r
-    echo
-    if [[ $REPLY =~ ^[Yy]$ ]]; then
+    # read -p "Push to registry? (y/N): " -n 1 -r
+    # echo
+    # if [[ $REPLY =~ ^[Yy]$ ]]; then
         echo "Pushing images..."
         # 推送镜像 (smart_push will add user prefix)
-        smart_push "alpine-php" "${DPHP_VER}" "false"
-        smart_push "alpine-php" "${MS_VER}" "false"
+        smart_push "php" "${DPHP_VER}" "false"
+        smart_push "php" "${MS_VER}" "false"
         echo "✅ Images pushed successfully"
         
         # Clean up extra local tags
-        docker rmi "tekintian/alpine-php:${MS_VER}"
-    fi
+        docker rmi "tekintian/php:${MS_VER}"
+    # fi
     
     echo ""
     echo "Test command:"
-    echo "  docker run --rm -it tekintian/alpine-php:${DPHP_VER} php-fpm -v"
+    echo "  docker run --rm -it tekintian/php:${DPHP_VER} php-fpm -v"
     echo ""
 else
     echo "❌ Build failed! Could not retrieve PHP version."
     echo "Debug command:"
-    echo "  docker run --rm -it tekintian/alpine-php:${TAG} sh"
+    echo "  docker run --rm -it tekintian/php:${TAG} sh"
     exit 1
 fi
