@@ -3,12 +3,12 @@ set -e
 
 # Usage: docker-php-ext-install [options] module [module ...]
 #   ie. docker-php-ext-install gd mysqli
-#       docker-php-ext-install pdo pdo_mysql
+#       docker-php-ext-install gd --with-freetype --with-jpeg
 
 if [ $# -eq 0 ]; then
 	echo "Usage: $0 [options] module [module ...]"
 	echo "   ie. $0 gd mysqli"
-	echo "       $0 pdo pdo_mysql"
+	echo "       $0 $0 gd --with-freetype --with-jpeg"
 	exit 1
 fi
 
@@ -18,37 +18,35 @@ phpSrcDir='/usr/src/php'
 
 # Parse options
 configureFlags=""
+jobs=""
+exts=""
+
 while [ $# -gt 0 ]; do
 	case "$1" in
 		-j|--jobs)
-			if [ -z "$2" ]; then
-				echo "Error: --jobs requires an argument" >&2
-				exit 1
-			fi
 			jobs="$2"
 			shift 2
 			;;
 		--configure-flags)
-			if [ -z "$2" ]; then
-				echo "Error: --configure-flags requires an argument" >&2
-				exit 1
-			fi
 			configureFlags="$configureFlags $2"
 			shift 2
 			;;
 		-*)
-			echo "Unknown option: $1" >&2
-			exit 1
+			# 所有以 - 开头的都自动识别为 configure 参数
+			configureFlags="$configureFlags $1"
+			shift
 			;;
 		*)
-			break
+			# 扩展名
+			exts="$exts $1"
+			shift
 			;;
 	esac
 done
 
 jobs="${jobs:-$(nproc)}"
 
-for ext in "$@"; do
+for ext in $exts; do
 	extSrcDir="$phpSrcDir/ext/$ext"
 	
 	if [ ! -d "$extSrcDir" ]; then
@@ -61,7 +59,7 @@ for ext in "$@"; do
 	# Run phpize
 	phpize
 	
-	# Configure
+	# Configure with all flags
 	./configure $configureFlags
 	
 	# Build and install
