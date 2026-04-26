@@ -130,7 +130,7 @@ get_php_build_deps() {
     # Common dependencies
     echo "argon2-dev coreutils curl-dev gnu-libiconv-dev libsodium-dev \
 libxml2-dev linux-headers oniguruma-dev openssl-dev readline-dev \
-sqlite-dev gnupg freetype-dev libpng-dev libjpeg-turbo-dev \
+sqlite-dev gnupg gd-dev freetype-dev libpng-dev libjpeg-turbo-dev \
 libwebp-dev libxpm-dev postgresql-dev postgresql-client heimdal-dev \
 cyrus-sasl-dev yaml-dev pcre-dev gettext-dev libtool rabbitmq-c-dev \
 libzip-dev librdkafka-dev libffi-dev c-ares-dev nghttp2-dev \
@@ -149,7 +149,7 @@ get_php_runtime_deps() {
     
     # Common runtime dependencies
     echo "ca-certificates curl tar xz openssl \
-freetype libpng libjpeg-turbo libwebp libxpm \
+gd freetype libpng libjpeg-turbo libwebp libxpm \
 libpq libzip yaml librdkafka gnu-libiconv libffi c-ares libstdc++ \
 icu-libs bzip2 imagemagick zlib"
 }
