@@ -8,10 +8,10 @@
 #   - Source: https://github.com/tekintian/alpine
 #
 # Usage:
-#   ./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+#   ./build.sh -v 8.2.30 -a 3.23 -e "redis,mongodb,swoole"
 #
 
-ARG ALPINE_VERSION=3.18
+ARG ALPINE_VERSION=3.23
 # 使用项目定制的 Alpine 基础镜像（包含 envsubst、时区优化、tini、su-exec）
 # 基础镜像特性：
 #   - envsubst: 环境变量替换工具
@@ -235,6 +235,12 @@ RUN set -eux; \
         SWOOLE_VER=$(echo "${PHP_VERSION}" | grep -q "^7\." && echo "4.8.13" || echo "5.0.2"); \
         pecl install swoole-${SWOOLE_VER} && docker-php-ext-enable swoole; \
     fi; \
+    if echo "${PHP_EXTS}" | grep -qw "openswoole"; then \
+        echo "Installing openswoole..."; \
+        # OpenSwoole is a fork of Swoole with better PHP 8.x support
+        OPENSWOOLE_VER=$(echo "${PHP_VERSION}" | grep -q "^7\." && echo "22.0.0" || echo "22.1.2"); \
+        pecl install openswoole-${OPENSWOOLE_VER} && docker-php-ext-enable openswoole; \
+    fi; \
     if echo "${PHP_EXTS}" | grep -qw "protobuf"; then \
         echo "Installing protobuf..."; \
         pecl install protobuf && docker-php-ext-enable protobuf; \
@@ -270,6 +276,44 @@ RUN set -eux; \
         # ImageMagick extension (requires imagemagick-dev system library)
         echo "Installing imagick..."; \
         pecl install imagick && docker-php-ext-enable imagick; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "ort"; then \
+        # PHP-ORT: ONNX Runtime PHP extension from GitHub
+        # Repository: https://github.com/tekintian/php-ort
+        echo "Installing ort (PHP-ORT from GitHub)..."; \
+        apk add --no-cache --virtual .build-deps-ort git cmake build-base unzip curl; \
+        cd /tmp; \
+        download "https://github.com/tekintian/php-ort/archive/refs/heads/main.zip" php-ort-main.zip; \
+        unzip -q php-ort-main.zip; \
+        cd /tmp/php-ort-main; \
+        phpize; \
+        ./configure --enable-ort; \
+        make -j$(nproc); \
+        make install; \
+        docker-php-ext-enable ort; \
+        cd /; \
+        rm -rf /tmp/php-ort-main /tmp/php-ort-main.zip; \
+        apk del .build-deps-ort; \
+        echo "✅ ort installed successfully"; \
+    fi; \
+    if echo "${PHP_EXTS}" | grep -qw "memvector"; then \
+        # PHP-MemVector: Memory Vector Database extension from GitHub
+        # Repository: https://github.com/tekintian/php-memvector
+        echo "Installing memvector (PHP-MemVector from GitHub)..."; \
+        apk add --no-cache --virtual .build-deps-memvector unzip curl; \
+        cd /tmp; \
+        download "https://github.com/tekintian/php-memvector/archive/refs/heads/main.zip" php-memvector-main.zip; \
+        unzip -q php-memvector-main.zip; \
+        cd /tmp/php-memvector-main; \
+        phpize; \
+        ./configure; \
+        make -j$(nproc); \
+        make install; \
+        docker-php-ext-enable memvector; \
+        cd /; \
+        rm -rf /tmp/php-memvector-main /tmp/php-memvector-main.zip; \
+        apk del .build-deps-memvector; \
+        echo "✅ memvector installed successfully"; \
     fi; \
     \
     # === Step 5: Final cleanup (all build deps at the end) ===

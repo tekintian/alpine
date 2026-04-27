@@ -229,6 +229,17 @@ get_extension_runtime_deps() {
         swoole)
             echo "libstdc++ c-ares nghttp2"
             ;;
+        openswoole)
+            echo "libstdc++ c-ares nghttp2 libcurl"
+            ;;
+        ort)
+            # ONNX Runtime - requires C++ runtime
+            echo "libstdc++"
+            ;;
+        memvector)
+            # Memory vector database - pure PHP extension
+            echo ""
+            ;;
         yar)
             echo "libcurl"
             ;;

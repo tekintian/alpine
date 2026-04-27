@@ -1,7 +1,7 @@
 #!/bin/bash
 # @Author: Tekin Tian
 # @Description: Optimized PHP build script with multi-stage Dockerfile
-# @Usage: ./build.sh -v 8.2.30 -a 3.20 -e "redis,mongodb,swoole"
+# @Usage: ./build.sh -v 8.2.30 -a 3.23 -e "redis,mongodb,swoole"
 # @Usage: ./build.sh -v 8.2.30 -u http://192.168.2.8:8888/distributions/php-8.2.30.tar.xz
 
 set -e
@@ -12,7 +12,7 @@ WORK_DIR="$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)"
 cd "${WORK_DIR}"
 # 默认参数
 PHP_VERSION="8.2.30"
-ALPINE_VERSION="3.20"
+ALPINE_VERSION="3.23"
 TAR_SHA256=""
 # 默认本地镜像源, 服务启动命令： lmserver
 LOCAL_MIRROR="http://192.168.2.8:8888"
@@ -32,12 +32,9 @@ EXT_CATEGORIES=(
     
     # 机器学习推理（重量级扩展）
     ["ort"]="ml"           # ONNX Runtime 推理引擎
-    ["opencv"]="cv"        # OpenCV 计算机视觉
     
     # 向量数据库（重量级扩展）
     ["memvector"]="vector" # 内存向量数据库
-    ["pgvector"]="vector"  # PostgreSQL 向量扩展
-    ["sqlite-vec"]="vector" # SQLite 向量扩展
     
     # 消息队列（重量级扩展）
     ["rdkafka"]="mq"
