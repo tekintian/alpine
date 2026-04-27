@@ -44,36 +44,36 @@ ghcr.io/tekintian/alpine:{VERSION}-tse
 
 ```bash
 # 赋予执行权限
-chmod +x build-optimized.sh
+chmod +x build.sh
 
 # 构建默认配置（PHP 8.2.30 + Alpine 3.18）
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 ```
 
 ### 2. 自定义扩展
 
 ```bash
 # 仅安装需要的扩展（逗号分隔）
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 
 # 最小化安装
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
 
 # 全功能安装
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
 ```
 
 ### 3. 使用本地源码包
 
 ```bash
 # 如果下载速度慢，可以预先下载到本地服务器
-./build-optimized.sh -v 8.2.30 -a 3.18 -u "http://your-server/php-8.2.30.tar.xz"
+./build.sh -v 8.2.30 -a 3.18 -u "http://your-server/php-8.2.30.tar.xz"
 ```
 
 ### 4. 指定 SHA256 校验
 
 ```bash
-./build-optimized.sh -v 8.2.30 -a 3.18 -s "eca5deac02d77d806838275f8a3024b38b35ac0a5d9853dcc71c6cbe3f1f8765"
+./build.sh -v 8.2.30 -a 3.18 -s "eca5deac02d77d806838275f8a3024b38b35ac0a5d9853dcc71c6cbe3f1f8765"
 ```
 
 ---
@@ -156,7 +156,7 @@ VERSIONS=(
 for ver_info in "${VERSIONS[@]}"; do
     IFS=':' read -r php_ver alpine_ver <<< "$ver_info"
     echo "Building PHP ${php_ver} on Alpine ${alpine_ver}..."
-    ./build-optimized.sh -v "$php_ver" -a "$alpine_ver" -e "redis,mongodb,swoole"
+    ./build.sh -v "$php_ver" -a "$alpine_ver" -e "redis,mongodb,swoole"
 done
 ```
 
@@ -164,16 +164,16 @@ done
 
 ```bash
 # 最小化版本（仅核心扩展）
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,opcache" \
     -w /app
 
 # 标准版本（常用扩展）
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,yaml,swoole,seaslog"
 
 # 开发版本（含调试工具）
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,xdebug,swoole"
 ```
 
@@ -213,7 +213,7 @@ docker images | grep "tekintian/alpine-php:8.2.30_3.18"
 time ./build.sh -v 8.2.30 -a 3.16
 
 # 优化方案：~8分钟
-time ./build-optimized.sh -v 8.2.30 -a 3.18
+time ./build.sh -v 8.2.30 -a 3.18
 ```
 
 ---
@@ -275,7 +275,7 @@ docker run -d \
 
 ```bash
 # 启用 Xdebug（需要单独构建）
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,xdebug"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,xdebug"
 
 # 运行容器
 docker run -d \
@@ -294,8 +294,8 @@ docker run -d \
 build-php:
   stage: build
   script:
-    - chmod +x php/build-optimized.sh
-    - ./php/build-optimized.sh -v $PHP_VERSION -a $ALPINE_VERSION -e "$EXTENSIONS"
+    - chmod +x php/build.sh
+    - ./php/build.sh -v $PHP_VERSION -a $ALPINE_VERSION -e "$EXTENSIONS"
   only:
     - tags
 ```
@@ -313,7 +313,7 @@ build-php:
 
 2. **测试新方案**
    ```bash
-   ./build-optimized.sh -v 8.2.30 -a 3.18
+   ./build.sh -v 8.2.30 -a 3.18
    ```
 
 3. **验证功能**
@@ -327,8 +327,8 @@ build-php:
 
 4. **更新部署脚本**
    ```bash
-   # 替换 build.sh 为 build-optimized.sh
-   sed -i 's/build\.sh/build-optimized.sh/g' deploy.sh
+   # 替换 build.sh 为 build.sh
+   sed -i 's/build\.sh/build.sh/g' deploy.sh
    ```
 
 ---
@@ -350,7 +350,7 @@ fi;
 修改 `batch.sh` 或直接在命令行指定：
 
 ```bash
-./build-optimized.sh -v 8.3.0 -a 3.18
+./build.sh -v 8.3.0 -a 3.18
 ```
 
 ### 安全更新
@@ -359,7 +359,7 @@ fi;
 
 ```bash
 # 每月重新构建
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 ```
 
 ---

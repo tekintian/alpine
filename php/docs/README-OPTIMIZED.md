@@ -36,13 +36,13 @@
 
 ```bash
 # 基本构建（使用默认配置）
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 
 # 自定义扩展（仅安装需要的）
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 
 # 最小化构建
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
 ```
 
 ### 2️⃣ 测试镜像
@@ -111,7 +111,7 @@ docker run -d \
 ```
 php/
 ├── Dockerfile.optimized          # 优化的多阶段 Dockerfile
-├── build-optimized.sh            # 优化后的构建脚本
+├── build.sh            # 优化后的构建脚本
 ├── test-optimized.sh             # 测试脚本
 ├── OPTIMIZED_BUILD_GUIDE.md      # 完整文档
 ├── .dockerignore                 # 构建忽略文件
@@ -134,35 +134,35 @@ php/
 
 ```bash
 # PHP 8.2 + Alpine 3.18
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 
 # PHP 8.1 + Alpine 3.18
-./build-optimized.sh -v 8.1.27 -a 3.18
+./build.sh -v 8.1.27 -a 3.18
 
 # PHP 8.0 + Alpine 3.16
-./build-optimized.sh -v 8.0.30 -a 3.16
+./build.sh -v 8.0.30 -a 3.16
 
 # PHP 7.4 + Alpine 3.15
-./build-optimized.sh -v 7.4.33 -a 3.15
+./build.sh -v 7.4.33 -a 3.15
 ```
 
 ### 自定义扩展组合
 
 ```bash
 # Laravel 推荐
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,yaml,zip,seaslog"
 
 # WordPress 推荐
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,mysqlnd,gd,zip"
 
 # API 服务推荐
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,swoole,protobuf,amqp"
 
 # 微服务推荐
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,rdkafka,swoole,yaconf"
 ```
 

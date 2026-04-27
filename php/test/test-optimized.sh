@@ -20,7 +20,7 @@ echo ""
 if ! docker images --format "{{.Repository}}:{{.Tag}}" | grep -q "^${IMAGE}$"; then
     echo "❌ Image not found: ${IMAGE}"
     echo "Please build it first:"
-    echo "  ./build-optimized.sh -v ${PHP_VERSION} -a ${ALPINE_VERSION}"
+    echo "  ./build.sh -v ${PHP_VERSION} -a ${ALPINE_VERSION}"
     exit 1
 fi
 

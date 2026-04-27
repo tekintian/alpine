@@ -8,7 +8,7 @@
 #   - Source: https://github.com/tekintian/alpine
 #
 # Usage:
-#   ./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+#   ./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 #
 
 ARG ALPINE_VERSION=3.18

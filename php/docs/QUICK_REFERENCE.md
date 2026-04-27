@@ -25,13 +25,13 @@
 
 ```bash
 # 基本构建
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 
 # 自定义扩展
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 
 # 最小化
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,opcache"
 ```
 
 ### 测试镜像
@@ -121,7 +121,7 @@ docker build -f Dockerfile.optimized -t test . 2>&1 | tee build.log
 
 # 清理缓存重试
 docker system prune -a
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 ```
 
 ### 扩展未加载
@@ -158,7 +158,7 @@ chmod -R 755 /path/to/app
 ```
 php/
 ├── Dockerfile.optimized          # 多阶段构建 Dockerfile
-├── build-optimized.sh            # 构建脚本
+├── build.sh            # 构建脚本
 ├── test-optimized.sh             # 测试脚本
 ├── .dockerignore                 # 构建忽略文件
 ├── php-fpm-bin/                  # PHP 管理脚本

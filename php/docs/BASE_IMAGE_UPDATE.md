@@ -24,7 +24,7 @@ FROM ghcr.io/tekintian/alpine:${ALPINE_VERSION}-tse AS base
 - base 阶段添加特性列表注释
 - 移除 tini 的重复安装（基础镜像已包含）
 
-### 2. build-optimized.sh
+### 2. build.sh
 
 **修改内容**：
 ```bash
@@ -161,7 +161,7 @@ FROM ghcr.io/tekintian/alpine:3.18-tse
 cd /Volumes/work/Github/docker_project/docker_alpine/alpine/php
 
 # 构建镜像
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 
 # 应该看到输出中包含：
 # Base Image:     ghcr.io/tekintian/alpine:3.18-tse
@@ -203,7 +203,7 @@ docker run --rm tekintian/alpine-php:8.2.30_3.18 which su-exec
 ### 基本构建
 
 ```bash
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 ```
 
 ### 使用配置模板

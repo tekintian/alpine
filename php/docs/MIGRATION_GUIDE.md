@@ -38,7 +38,7 @@ cp php/8.Dockerfile php/8.Dockerfile.backup
 cd php
 
 # 1. 构建测试镜像
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 
 # 2. 验证镜像
 docker run --rm tekintian/alpine-php:8.2.30_3.18 php -v
@@ -90,7 +90,7 @@ diff old_fpm.txt new_fpm.txt
 #### 新构建命令
 ```bash
 # 新方式
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 ```
 
 ### 第五步：更新 CI/CD 配置
@@ -105,7 +105,7 @@ before:
 
 after:
   script:
-    - cd php && ./build-optimized.sh -v $PHP_VERSION -a $ALPINE_VERSION -e "$EXTENSIONS"
+    - cd php && ./build.sh -v $PHP_VERSION -a $ALPINE_VERSION -e "$EXTENSIONS"
 ```
 
 ### 第六步：更新部署脚本
@@ -165,7 +165,7 @@ IMAGE="tekintian/alpine-php:${VERSION}_3.18"
 
 **解决**: 明确指定 Alpine 版本
 ```bash
-./build-optimized.sh -v 8.2.30 -a 3.16  # 使用旧版 Alpine
+./build.sh -v 8.2.30 -a 3.16  # 使用旧版 Alpine
 ```
 
 ### 2. 扩展安装方式
@@ -177,7 +177,7 @@ IMAGE="tekintian/alpine-php:${VERSION}_3.18"
 
 **解决**: 明确指定需要的扩展
 ```bash
-./build-optimized.sh -v 8.2.30 -a 3.18 \
+./build.sh -v 8.2.30 -a 3.18 \
     -e "redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
 ```
 
@@ -266,7 +266,7 @@ chown -R 82:82 /path/to/your/app
 
 A: 在构建时通过 `-e` 参数添加：
 ```bash
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,myext"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,myext"
 ```
 
 如果 PECL 没有该扩展，需要修改 `Dockerfile.optimized` 手动编译。

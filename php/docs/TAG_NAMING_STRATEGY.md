@@ -146,21 +146,21 @@ docker run -d tekintian/php:8.2-core
 ### **通过命令行参数**
 ```bash
 # 只安装通用扩展
-./build-optimized.sh -v 8.2.30 -e "redis,igbinary,ds"
+./build.sh -v 8.2.30 -e "redis,igbinary,ds"
 # → TAG: 8.2.30-core-alpine-3.20
 
 # 添加 AI 扩展
-./build-optimized.sh -v 8.2.30 -e "redis,openswoole"
+./build.sh -v 8.2.30 -e "redis,openswoole"
 # → TAG: 8.2.30-ai-alpine-3.20
 
 # 完整配置
-./build-optimized.sh -v 8.2.30 \
+./build.sh -v 8.2.30 \
   -e "redis,mongodb,openswoole,rdkafka,amqp"
 # → TAG: 8.2.30-ai-db-mq-alpine-3.20
 ```
 
 ### **修改默认扩展**
-编辑 `build-optimized.sh`：
+编辑 `build.sh`：
 ```bash
 PHP_EXTS="redis,mongodb,openswoole,rdkafka"
 ```
@@ -253,7 +253,7 @@ docker pull tekintian/php:8.2.30
 
 ## 🚀 未来扩展
 
-如需添加新的重量级扩展分类，只需在 `build-optimized.sh` 中添加映射：
+如需添加新的重量级扩展分类，只需在 `build.sh` 中添加映射：
 
 ```bash
 declare -A EXT_CATEGORIES
@@ -490,7 +490,7 @@ foreach ($results as $result) {
 
 #### **AI + 向量搜索**
 ```bash
-./build-optimized.sh -v 8.2.30 \
+./build.sh -v 8.2.30 \
   -e "redis,openswoole,memvector"
 # → TAG: 8.2.30-ai-vector-alpine-3.20
 ```
@@ -502,7 +502,7 @@ foreach ($results as $result) {
 
 #### **机器学习推理**
 ```bash
-./build-optimized.sh -v 8.2.30 \
+./build.sh -v 8.2.30 \
   -e "redis,mongodb,ort"
 # → TAG: 8.2.30-ml-alpine-3.20
 ```
@@ -514,7 +514,7 @@ foreach ($results as $result) {
 
 #### **计算机视觉处理**
 ```bash
-./build-optimized.sh -v 8.2.30 \
+./build.sh -v 8.2.30 \
   -e "redis,opencv,imagick"
 # → TAG: 8.2.30-cv-alpine-3.20
 ```
@@ -526,7 +526,7 @@ foreach ($results as $result) {
 
 #### **完整 AI 栈**
 ```bash
-./build-optimized.sh -v 8.2.30 \
+./build.sh -v 8.2.30 \
   -e "redis,openswoole,ort,opencv,memvector"
 # → TAG: 8.2.30-ai-cv-ml-vector-alpine-3.20
 ```
@@ -539,7 +539,7 @@ foreach ($results as $result) {
 
 #### **RAG 应用**
 ```bash
-./build-optimized.sh -v 8.2.30 \
+./build.sh -v 8.2.30 \
   -e "redis,mongodb,openswoole,memvector"
 # → TAG: 8.2.30-ai-vector-alpine-3.20
 ```

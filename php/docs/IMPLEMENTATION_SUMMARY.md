@@ -21,8 +21,8 @@
   - 内置健康检查
   - 不使用 BuildKit
 
-#### 🔧 build-optimized.sh
-- **位置**: `/php/build-optimized.sh`
+#### 🔧 build.sh
+- **位置**: `/php/build.sh`
 - **功能**: 优化的构建脚本
 - **特点**:
   - 支持命令行参数配置
@@ -141,13 +141,13 @@ fi
 cd /Volumes/work/Github/docker_project/docker_alpine/alpine/php
 
 # 赋予执行权限
-chmod +x build-optimized.sh test-optimized.sh
+chmod +x build.sh test-optimized.sh
 
 # 构建默认配置
-./build-optimized.sh -v 8.2.30 -a 3.18
+./build.sh -v 8.2.30 -a 3.18
 
 # 自定义扩展
-./build-optimized.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
+./build.sh -v 8.2.30 -a 3.18 -e "redis,mongodb,swoole"
 ```
 
 ### 测试验证
@@ -249,7 +249,7 @@ chmod -R 755 /path/to/your/app
 ```
 php/
 ├── Dockerfile.optimized          # ✨ 新增：优化的 Dockerfile
-├── build-optimized.sh            # ✨ 新增：优化构建脚本
+├── build.sh            # ✨ 新增：优化构建脚本
 ├── test-optimized.sh             # ✨ 新增：测试脚本
 ├── .dockerignore                 # ✨ 新增：构建忽略文件
 ├── OPTIMIZED_BUILD_GUIDE.md      # ✨ 新增：完整文档
@@ -400,7 +400,7 @@ php/
 
 **下一步行动**:
 1. 阅读 [README-OPTIMIZED.md](README-OPTIMIZED.md) 了解快速开始
-2. 运行 `./build-optimized.sh` 构建第一个镜像
+2. 运行 `./build.sh` 构建第一个镜像
 3. 运行 `./test-optimized.sh` 验证构建结果
 4. 参考 [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) 规划迁移
 
