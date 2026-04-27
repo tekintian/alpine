@@ -296,7 +296,7 @@ COPY --from=builder /usr/lib /usr/lib
 
 # 复制工具脚本
 # Use v2 entrypoint with envsubst conditional variable support
-COPY php-fpm-bin/docker-php-entrypoint-v2 /usr/local/bin/docker-php-entrypoint
+COPY php-fpm-bin/docker-php-entrypoint /usr/local/bin/docker-php-entrypoint
 COPY php-fpm-bin/docker-php-ext-* /usr/local/bin/
 COPY php-fpm-bin/docker-php-source /usr/local/bin/
 

@@ -16,12 +16,68 @@ ALPINE_VERSION="3.20"
 TAR_SHA256=""
 LOCAL_MIRROR="http://192.168.2.8:8888"
 # 默认扩展
-PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,swoole,igbinary,protobuf,seaslog,zip,ds,yaconf"
-# 构建版本扩展； 最终的tag为 ${PHP_VERSION}-${VER_EXT}
-# 例如：8.2.30-rks_alpine-3.20 这里的 rks代表的主要扩展 rabbitmq, rdkafka, swoole
-VER_EXT="ksi_alpine-${ALPINE_VERSION}"
-
+PHP_EXTS="redis,mongodb,yaml,msgpack,amqp,rdkafka,openswoole,igbinary,protobuf,seaslog,zip,ds,yaconf,xdebug"
 PHP_WORK_DIR="/var/www/html"
+
+# ==================== 智能 TAG 生成策略 ====================
+# 根据扩展列表自动生成版本标识符
+
+# 定义扩展分类映射
+declare -A EXT_CATEGORIES
+EXT_CATEGORIES=(
+    # AI/高性能计算（重量级扩展）
+    ["swoole"]="ai"
+    ["openswoole"]="ai"
+    
+    # 机器学习推理（重量级扩展）
+    ["ort"]="ml"           # ONNX Runtime 推理引擎
+    ["opencv"]="cv"        # OpenCV 计算机视觉
+    
+    # 向量数据库（重量级扩展）
+    ["memvector"]="vector" # 内存向量数据库
+    ["pgvector"]="vector"  # PostgreSQL 向量扩展
+    ["sqlite-vec"]="vector" # SQLite 向量扩展
+    
+    # 消息队列（重量级扩展）
+    ["rdkafka"]="mq"
+    ["amqp"]="mq"
+)
+
+# 基础扩展列表（不体现在 TAG 中）
+# redis, mysql, pgsql, mongodb, mysqli, pdo_mysql, pdo_pgsql, pdo_sqlite 等
+# 这些是现代 PHP 应用的标配，作为基础能力默认提供
+
+# 通用扩展列表（不体现在 TAG 中）
+# redis, ds, igbinary, protobuf, yaml, msgpack, zip, seaslog, yaconf 等
+
+# 提取关键扩展类别（去重）
+generate_ext_signature() {
+    local exts="$1"
+    local categories=""
+    
+    # 将逗号分隔转为数组
+    IFS=',' read -ra EXT_ARRAY <<< "$exts"
+    
+    for ext in "${EXT_ARRAY[@]}"; do
+        if [[ -n "${EXT_CATEGORIES[$ext]}" ]]; then
+            categories="${categories}${EXT_CATEGORIES[$ext]},"
+        fi
+    done
+    
+    # 去重并排序
+    echo "$categories" | tr ',' '\n' | sort -u | grep -v '^$' | tr '\n' '-' | sed 's/-$//'
+}
+
+# 生成版本扩展标识
+EXT_SIGNATURE=$(generate_ext_signature "$PHP_EXTS")
+if [ -z "$EXT_SIGNATURE" ]; then
+    VER_EXT="core"
+else
+    VER_EXT="$EXT_SIGNATURE"
+fi
+
+# 构建版本扩展；最终的tag为 ${PHP_VERSION}-${VER_EXT}-alpine-${ALPINE_VERSION}
+# 例如：8.2.30-ai-mq-db-cache-alpine-3.20
 
 # 导入公共构建工具库
 SCRIPTS_DIR="$(cd "$(dirname "$0")/../scripts" >/dev/null 2>&1 && pwd)"
@@ -91,8 +147,8 @@ echo ""
 VERSION=$(echo "${PHP_VERSION}" | sed -e 's/+/-/g')
 M_VER=$(echo "${PHP_VERSION}" | cut -d'.' -f1)
 MS_VER="${M_VER}.$(echo "${PHP_VERSION}" | cut -d'.' -f2)"
-# Simplified tags: no Alpine version suffix for manually compiled PHP
-TAG="${VERSION}-${VER_EXT}"
+# Smart tag with extension signature and Alpine version
+TAG="${VERSION}-${VER_EXT}-alpine-${ALPINE_VERSION}"
 
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
 
@@ -128,14 +184,31 @@ if [ -n "${DPHP_VER}" ]; then
     echo "PHP Version: ${DPHP_VER}"
     echo ""
     
-    # Create simplified tags (no Alpine version suffix)
+    # Create semantic tags
+    # Full version tag with extension signature
     docker tag "tekintian/php:${TAG}" "tekintian/php:${DPHP_VER}"
+    
+    # Major.Minor version tag
     docker tag "tekintian/php:${TAG}" "tekintian/php:${MS_VER}"
     
+    # Scenario-based tags (based on extension categories)
+    if [[ "$VER_EXT" == *"ai"* ]]; then
+        docker tag "tekintian/php:${TAG}" "tekintian/php:${MS_VER}-ai"
+        echo "  - Created AI scenario tag: ${MS_VER}-ai"
+    fi
+    if [[ "$VER_EXT" == *"mq"* ]]; then
+        docker tag "tekintian/php:${TAG}" "tekintian/php:${MS_VER}-mq"
+        echo "  - Created MQ scenario tag: ${MS_VER}-mq"
+    fi
+    if [[ "$VER_EXT" == *"db"* ]]; then
+        docker tag "tekintian/php:${TAG}" "tekintian/php:${MS_VER}-db"
+        echo "  - Created DB scenario tag: ${MS_VER}-db"
+    fi
+    
     echo "Created tags:"
-    echo "  - tekintian/php:${TAG}"
-    echo "  - tekintian/php:${DPHP_VER}"
-    echo "  - tekintian/php:${MS_VER}"
+    echo "  - tekintian/php:${TAG} (full version with ext signature)"
+    echo "  - tekintian/php:${DPHP_VER} (semantic version)"
+    echo "  - tekintian/php:${MS_VER} (major.minor version)"
     echo ""
     
     # 显示镜像大小

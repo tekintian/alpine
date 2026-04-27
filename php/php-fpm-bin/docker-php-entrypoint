@@ -1,21 +1,46 @@
 #!/bin/sh
 set -e
 
+# Optimized docker-php-entrypoint using envsubst v2.2.0
+# This version leverages envsubst's conditional variable support for cleaner configuration
+
 # update apk mirror if set APK_MIRROR env
-if [ "${APK_MIRROR}" != "" ];then
+if [ "${APK_MIRROR}" != "" ]; then
     sed -r -i -e "s|([a-zA-Z0-9\-]+)\.([^\/]+)\.([a-z]{2,})|${APK_MIRROR}|g" /etc/apk/repositories
 fi
 
 PHP_WORK_DIR=${PHP_WORK_DIR:-"/var/www/html"}
-if [ ! -d ${PHP_WORK_DIR} ];then
+if [ ! -d ${PHP_WORK_DIR} ]; then
   mkdir -p ${PHP_WORK_DIR}
   chown -R www-data:www-data ${PHP_WORK_DIR}
 fi
 
 # get the ext dir of ext install
-if [ "${PHP_EXT_DIR}" == "" ];then
-    PHP_EXT_DIR="$(php -r 'echo ini_get("extension_dir");')";
+if [ "${PHP_EXT_DIR}" == "" ]; then
+    PHP_EXT_DIR="$(php -r 'echo ini_get("extension_dir");')"
 fi
+
+# Helper function: Check if a PHP extension is installed
+# Usage: is_ext_installed "extension_name"
+# Returns: 0 (true) if .so file exists, 1 (false) otherwise
+is_ext_installed() {
+    local ext_name="$1"
+    if [ -n "${PHP_EXT_DIR}" ] && find "${PHP_EXT_DIR}" -name "${ext_name}.so" -type f 2>/dev/null | grep -q .; then
+        return 0
+    fi
+    return 1
+}
+
+# Helper function: Check if a PHP extension is enabled
+# Usage: is_ext_enabled "extension_name"
+# Returns: 0 (true) if loaded in php -m, 1 (false) otherwise
+is_ext_enabled() {
+    local ext_name="$1"
+    if php -m 2>/dev/null | grep -qi "^${ext_name}$"; then
+        return 0
+    fi
+    return 1
+}
 
 PHP_INI_DIR=${PHP_INI_DIR:-"/usr/local/etc/php"}
 FILE_PHP_INI="/usr/local/etc/php/php.ini"
@@ -128,43 +153,67 @@ else
   min_spare_servers=${FPMCONF_PM__MIN_SPARE_SERVERS:-"2"}
   max_spare_servers=${FPMCONF_PM__MAX_SPARE_SERVERS:-"6"}
 fi
-#将配置信息写入文件 这里的写入主要是为了写入上面4个的默认配置
-sed -i 's#^pm = .*#pm = '${pm}'#g; s#pm.max_children = .*#pm.max_children = '${max_children}'#g; s#pm.start_servers = .*#pm.start_servers = '${start_servers}'#g; s#pm.min_spare_servers = .*#pm.min_spare_servers = '${min_spare_servers}'#g; s#pm.max_spare_servers = .*#pm.max_spare_servers = '${max_spare_servers}'#g' ${FILE_FPM_CONF}
+
+# 使用 envsubst 生成 FPM 配置（利用模板）
+if [ -f "${FILE_FPM_CONF}.template" ]; then
+    # 导出 FPM 配置变量供 envsubst 使用
+    export pm max_children start_servers min_spare_servers max_spare_servers
+    envsubst < "${FILE_FPM_CONF}.template" > "${FILE_FPM_CONF}"
+    echo "Generated FPM config from template using envsubst"
+else
+    # 传统方式：直接修改配置文件
+    sed -i 's#^pm = .*#pm = '${pm}'#g; s#pm.max_children = .*#pm.max_children = '${max_children}'#g; s#pm.start_servers = .*#pm.start_servers = '${start_servers}'#g; s#pm.min_spare_servers = .*#pm.min_spare_servers = '${min_spare_servers}'#g; s#pm.max_spare_servers = .*#pm.max_spare_servers = '${max_spare_servers}'#g' ${FILE_FPM_CONF}
+fi
 
 # for yaconf repeat
-if [ "${YACONF_DIRECTORY}" != "" ];then 
+if [ "${YACONF_DIRECTORY}" != "" ]; then 
     sed -i 's#^yaconf.directory=.*#yaconf.directory='${YACONF_DIRECTORY}'#g' ${PHP_INI_DIR}/conf.d/yaconf.ini
 fi
 
+# Enable/disable Xdebug based on PHP_XDEBUG_ENABLED
+if [ "${PHP_XDEBUG_ENABLED:-0}" = "1" ]; then
+  if is_ext_installed "xdebug"; then
+    # Extension installed but not enabled - enable it
+    echo "🔧 Enabling Xdebug via environment variable..."
+    docker-php-ext-enable xdebug 2>/dev/null || true
+  else
+    echo "⚠️  Xdebug extension not found. Install it first:"
+    echo "   pecl install xdebug && docker-php-ext-enable xdebug"
+  fi
+
+  # Process environment variable placeholders in xdebug.ini (if exists)
+  if [ -f "${PHP_INI_DIR}/conf.d/xdebug.ini" ] && command -v envsubst >/dev/null 2>&1; then
+      envsubst -i "${XDEBUG_INI}"
+      echo "✅ Xdebug config processed with envsubst (in-place)"
+  fi
+
+elif [ "${PHP_XDEBUG_ENABLED}" = "0" ]; then
+    echo "🔧 Disabling Xdebug via environment variable..."
+    docker-php-ext-disable xdebug 2>/dev/null || true
+fi
+# If PHP_XDEBUG_ENABLED is not set, keep current state (no action)
+
 
 # General config 
-# 循环所有 env 环境变量并将以PHPINI_开头的变量转换为小写.的默认写入到配置文件中
+# 使用 envsubst 优化配置生成
+# 创建临时目录存放转换后的配置文件
+TMP_CONF_DIR="/tmp/php-conf-gen"
+mkdir -p "${TMP_CONF_DIR}"
+
 for VAR in `env`
 do
     # 先排除不需要处理的环境变量 即 变量名中不包含 _ 的变量, FILE_开头的, XDEBUG_CONFIG 变量都排除
-    if [[ $VAR == FILE_* || $VAR == XDEBUG_CONFIG ]];then
+    if [[ $VAR == FILE_* || $VAR == XDEBUG_CONFIG ]]; then
        continue
     fi
-  #如果变量名是以 PHPINI_ 开头的变量， 如果变量中是一个下划线 _ 将替换为 . 如果变量中是两个下划线__会被替换为一个下划线 _
-  if [[ "${VAR:0:7}" == "PHPINI_" ]]; then
-    # 说明：sed -r "s/^PHPINI_(.*)=.*/\1/g" 提取以PHPINI_XXX开头的变量名  
-    # tr '[:upper:]' '[:lower:]' 将大写转换为小写
-    # 如果仅是一级配置 如 aa.bb=xxx  或者 aa=xx 则配置项的获取方式为转换第一个_为.后面的全部转换为小写
-    # 如果是有二级配置,如 aa.bb.cc=xxx 则配置项中的 __ 被转换为 . 
-    # 有二级配置的情况 在需要为.的地方需要使用2个下划线__
-    # 如: PHPINI_SESSION__UPLOAD_PROGRESS__NAME 将转换为 session.upload_progress.name
-    # 
-    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
-    # CONFIG_VAR=$(echo "$VAR" | sed -r "s/^PHPINI_(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
-    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将所有的__替换为 .
-    CONFIG_VAR=$(echo "$VAR" | sed -r "s/^PHPINI_(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
     
-    # CONFIG_VAR=$(echo "$VAR" | sed -r "s/^PHPINI_(.*)=.*/\1/g" | tr '[:upper:]' '[:lower:]' | tr _ .)
+  #如果变量名是以 PHPINI_ 开头的变量
+  if [[ "${VAR:0:7}" == "PHPINI_" ]]; then
+    # 提取配置项名称并转换为小写，处理下划线转换
+    CONFIG_VAR=$(echo "$VAR" | sed -r "s/^PHPINI_(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
     ENV_VAR=$(echo $VAR | cut -d'=' -f2)
 
-    # echo "$CONFIG_VAR = $ENV_VAR"
-
-    # # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
     if egrep -q "(^|^;)$CONFIG_VAR" ${FILE_PHP_INI}; then
       # 执行配置项修改
       sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${FILE_PHP_INI}
@@ -172,22 +221,14 @@ do
       # 没有该配置项，附加在最后
       echo "$CONFIG_VAR=${ENV_VAR}" >> ${FILE_PHP_INI}
     fi
+    
   # Config for FPM 
   elif [[  "${VAR:0:8}" == "FPMCONF_" ]]; then
-    # tr '[:upper:]' '[:lower:]' 将大写转换为小写
-    # 如果仅是一级配置 如 aa.bb=xxx  或者 aa=xx 则配置项的获取方式为转换第一个_为.后面的全部转换为小写
-    # 如果是有二级配置,如 aa.bb.cc=xxx 则配置项中的 __ 被转换为 . 
-    # 没有 __ 的情况,仅去除FPMCONF_ 后将将第一个_转换为. 其他转为小写 
-    # 如: FPMCONF_PM__MIN_SPARE_SERVERS 转为pm.min_spare_servers
-    
-    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
-    # 思路, 1 先获取去除前缀后的KEY; 2 将KEY转换为小写; 3 将所有的__替换为 . (第一个_直接转换为. 对于php fpm配置会有问题,所以去除)
+    # 提取配置项名称并转换
     CONFIG_VAR=$(echo "$VAR" | sed -r "s/^FPMCONF_(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/__/./g")
-    
     ENV_VAR=$(echo $VAR | cut -d'=' -f2)
 
-    # echo "$CONFIG_VAR = $ENV_VAR"
-    # # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
     if egrep -q "(^|^;)$CONFIG_VAR" ${FILE_FPM_CONF}; then
       # 执行配置项修改
       sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${FILE_FPM_CONF}
@@ -195,38 +236,31 @@ do
       # 没有该配置项，附加在最后
       echo "$CONFIG_VAR=${ENV_VAR}" >> ${FILE_FPM_CONF}
     fi
-  # var confi for sealog
+    
+  # var config for seaslog
   elif [[ "${VAR:0:8}" == "SEASLOG_" ]]; then
     # 处理seaslog日志配置变量
-    # 如：SEASLOG_REMOTE_HOST=xxx 提取key后转换为 seaslog.remote_host
-
-    # 思路, 1 先获取KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
     CONFIG_VAR=$(echo "$VAR" | sed -r "s/^(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
-
-    # 提取变量对应的值
     ENV_VAR=$(echo $VAR | cut -d'=' -f2)
 
-    # echo "$CONFIG_VAR = $ENV_VAR"
-    # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
     if egrep -q "(^|^;)$CONFIG_VAR" ${PHP_INI_DIR}/conf.d/seaslog.ini; then
-      # 执行配置项修改 注意因为这里修改的是.ini的配置所以这里的分隔符号为 # 
+      # 执行配置项修改
       sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${PHP_INI_DIR}/conf.d/seaslog.ini
     else
       # 没有该配置项，附加在最后
       echo "$CONFIG_VAR=${ENV_VAR}" >> ${PHP_INI_DIR}/conf.d/seaslog.ini
     fi
-  # var confi for XDebug 这里要去除掉 XDEBUG_CONFIG 这个xdebug的内置环境变量
+    
+  # var config for XDebug
   elif [[  "${VAR:0:7}" == "XDEBUG_"  && $VAR != XDEBUG_CONFIG ]]; then
-    # 处理XDebug日志配置变量
-    # 思路, 1 先获取KEY; 2 将KEY转换为小写; 3 将第一个_替换为.  4 将所有的__替换为 .
+    # 处理XDebug配置变量
     CONFIG_VAR=$(echo "$VAR" | sed -r "s/^(.*)=.*/\1/" | tr '[:upper:]' '[:lower:]' | sed -r "s/^([a-z0-9]+)_(.*)/\1.\2/" | sed -r "s/__/./g")
-    # 提取变量对应的值
     ENV_VAR=$(echo $VAR | cut -d'=' -f2)
 
-    # echo "$CONFIG_VAR = $ENV_VAR"
-    # # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
+    # 在配置文件中查找相关的配置项，如果有就修改，如果没有就附加在最后
     if egrep -q "(^|^;)$CONFIG_VAR" ${PHP_INI_DIR}/conf.d/xdebug.ini; then
-      # 执行配置项修改 注意因为这里修改的是.ini的配置所以这里的分隔符号为 # 
+      # 执行配置项修改
       sed -r -i "s (^|^;)$CONFIG_VAR(\s+|)=.*$ $CONFIG_VAR=${ENV_VAR} g" ${PHP_INI_DIR}/conf.d/xdebug.ini
     else
       # 没有该配置项，附加在最后
@@ -235,6 +269,9 @@ do
   fi
 
 done
+
+# 清理临时目录
+rm -rf "${TMP_CONF_DIR}"
 
 # first arg is `-f` or `--some-option`
 if [ "${1#-}" != "$1" ]; then
