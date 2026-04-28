@@ -66,16 +66,24 @@ push_to_registry() {
 #   version: 版本号（如 3.20, 17, edge）
 #   is_latest: 是否标记为 latest (true/false)，可选
 smart_push() {
-    local image_name="$1"
+    # 这里使用 ${$1##*/} 获取 $1参数的/后面的值
+    local param1="$1"
+    local image_name="${param1##*/}"
     local version="$2"
     local is_latest="${3:-false}"
     
     local build_env
     build_env=$(detect_build_env)
-    
+
     # 源镜像（Docker Hub 格式）
     local source_image="${DOCKER_HUB_USER}/${image_name}:${version}"
-    
+
+    # 检查本地是否已存在该镜像
+    if ! docker inspect --type=image "${source_image}" > /dev/null 2>&1; then
+        echo "Hub: ${source_image} not found, tagging"
+        docker tag "${param1}:${version}" "${source_image}"
+    fi
+
     echo ""
     echo "========================================="
     if [ "$build_env" = "github" ]; then
