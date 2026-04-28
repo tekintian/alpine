@@ -9,7 +9,10 @@ set -eu
 
 WORK_DIR=$(cd "$(dirname "$0")"; pwd)
 SCRIPTS_DIR="$(cd "${WORK_DIR}/../scripts"; pwd)"
-
+# 加载构建工具
+if [ -f "${SCRIPTS_DIR}/build-utils.sh" ]; then
+    . "${SCRIPTS_DIR}/build-utils.sh"
+fi
 # 加载推送库
 if [ -f "${SCRIPTS_DIR}/push-lib.sh" ]; then
     . "${SCRIPTS_DIR}/push-lib.sh"
@@ -20,10 +23,17 @@ fi
 # 接收参数
 ALPINE_VERSION="${1:-3.20}"
 BUILD_DATE=$(date +%Y-%m-%dT%H:%M:%S)
+LOCAL_MIRROR="http://192.168.2.8:8888"
+
 # APK 软件源 dl-cdn.alpinelinux.org（可改为国内镜像加速）,
 # 如：mirrors.aliyun.com, mirrors.tuna.tsinghua.edu.cn, mirrors.ustc.edu.cn
-APK_MIRROR="dl-cdn.alpinelinux.org"
-# APK_MIRROR="mirrors.ustc.edu.cn"
+# 自动检测环境并设置 APK 镜像源（可被命令行参数覆盖）
+if command -v get_apk_mirror > /dev/null 2>&1; then
+    APK_MIRROR="${APK_MIRROR:-$(get_apk_mirror)}"
+else
+    # 如果工具库未加载，使用默认值
+    APK_MIRROR="${APK_MIRROR:-mirrors.ustc.edu.cn}"
+fi
 
 echo "  Using APK mirror: ${APK_MIRROR}"
 
@@ -38,6 +48,7 @@ docker build -f "${WORK_DIR}/Dockerfile" \
     --build-arg ALPINE_VERSION="${ALPINE_VERSION}" \
     --build-arg BUILD_DATE="${BUILD_DATE}" \
     --build-arg APK_MIRROR="${APK_MIRROR}" \
+    --build-arg LOCAL_MIRROR="${LOCAL_MIRROR}" \
     "${WORK_DIR}"
 
 echo ""
